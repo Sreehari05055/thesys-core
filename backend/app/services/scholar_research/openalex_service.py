@@ -162,8 +162,9 @@ class OpenAlexResearchService(BaseResearchService):
                     break
 
             raw_cites = item.get("cited_by_count")
+            openalex_id = (item.get("id") or "").strip() or None
             formatted_results.append({
-                "id": paper_arxiv_id or paper_doi,
+                "id": paper_arxiv_id or paper_doi or openalex_id,
                 "arxiv_id": paper_arxiv_id,
                 "title": title,
                 "authors": author_str,
