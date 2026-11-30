@@ -17,12 +17,14 @@ class RAGExecutionService:
     @staticmethod
     def format_context(context_list: List[dict]) -> str:
         """Format a list of chunks into a string for the LLM."""
-        return "\n\n".join([
-            f"Source ID: [{n['id']}]\n"
-            f"Title: {n['title']} (Pages {', '.join(map(str, n.get('pages', [])))})\n"
-            f"CONTENT: {n['content']}"
-            for n in context_list
-        ])
+        blocks = []
+
+        for n in context_list:
+            pages = ", ".join(map(str, n["pages"]))
+            lines = [f"Title: {n['title']} (Pages {pages})"]
+            lines += [f"[{s['id']}] {s['text']}" for s in n["sections"]]
+            blocks.append("\n".join(lines))
+        return "\n\n".join(blocks)
 
     async def _chunks_for_doc(self, queries, user_query, session_id, search_params, doc_id):
         params = dict(search_params)
