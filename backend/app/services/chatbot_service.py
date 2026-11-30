@@ -340,7 +340,6 @@ class ChatbotService:
                         for src in pinned_sources:
                             for section in src["sections"]:
                                 seen_source_ids.add(section["id"])
-                        yield f"data: {json.dumps({'sources': self._section_sources(pinned_sources)}, ensure_ascii=False)}\n\n"
                         base = lc_messages[-1].content if lc_messages else query
                         augmented_content = (
                             f"{base}\n\n"
@@ -474,7 +473,6 @@ class ChatbotService:
                         else:
                             tool_result_content = "All retrieved sources were already present in your context. No new information found."
                         allowed_source_ids |= self._extract_source_ids_from_context(tool_result_content)
-                        yield f"data: {json.dumps({'sources': self._section_sources(pending_sources)}, ensure_ascii=False)}\n\n"
                     else:
                         tool_result_content = str(tool_result)
 
