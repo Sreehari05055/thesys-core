@@ -214,15 +214,25 @@ class LocalRAGPipeline(BaseRAGPipeline):
     def _fill_parent_text(self, session_id: str, rows: list) -> list:
         if not rows:
             return rows
-        data = self._collection(session_id).get(
-            ids=[r["parent_id"] for r in rows],
-            include=["documents"],
-        )
+        parent_ids = [r["parent_id"] for r in rows]
+        data = self._collection(session_id).get(ids=parent_ids, include=["documents"])
         text_by_id = dict(zip(data["ids"], data["documents"]))
         for r in rows:
             r["content"] = text_by_id[r["parent_id"]]
-        return rows
 
+        children = self._collection(session_id).get(
+            where={"parent_id": {"$in": parent_ids}},
+            include=["documents", "metadatas"],
+        )
+        grouped = {}
+        for nid, text, meta in zip(children["ids"], children["documents"], children["metadatas"]):
+            grouped.setdefault(meta["parent_id"], []).append((nid, text, meta))
+        for r in rows:
+            slices = grouped[r["parent_id"]]
+            slices.sort(key=lambda s: int(s[0].rsplit("_c", 1)[-1]))
+            r["sections"] = [{"id": nid, "text": text.strip(), "meta": meta} for nid, text, meta in slices]
+        return rows
+        
     def _chunks_by_ids(self, session_id: str, chunk_ids: list) -> list:
         data = self._collection(session_id).get(
             ids=list(chunk_ids),
