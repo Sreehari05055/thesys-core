@@ -83,6 +83,8 @@ function normalizeProseSourceLabels(markdown: string): string {
   return markdown.replace(/\b[Ss]ources?\s+(\d+)\b/g, (_, num: string) => `[${num}]`);
 }
 
+const CHUNK_ID = /^[0-9a-fA-F]{16,64}_c\d+$/;
+
 export function applyCitationTokensBeforeMarkdown(
   markdown: string,
   ctx: CitationTokenContext,
@@ -91,7 +93,12 @@ export function applyCitationTokensBeforeMarkdown(
   const normalized = normalizeProseSourceLabels(markdown);
   return normalized.replace(/\[([^\]]+)\]/g, (match, id: string) => {
     const trimmed = id.trim();
-    return resolveCitationToken(trimmed, ctxWithMask) ?? match;
+    return (
+      resolveCitationToken(trimmed, ctxWithMask) ??
+      (CHUNK_ID.test(trimmed)
+        ? citationHtml("inline-citation--pending", "…", trimmed, { title: "Citation" })
+        : match)
+    );
   });
 }
 
