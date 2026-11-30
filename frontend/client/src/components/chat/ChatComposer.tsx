@@ -15,6 +15,8 @@ type ChatComposerProps = {
   lead?: ReactNode;
   /** Bottom-left inside the input area (e.g. scope picker). */
   insetFooter?: ReactNode;
+  /** Sits immediately left of the send button. */
+  insetEnd?: ReactNode;
   composerClassName?: string;
   testIdInput?: string;
   testIdSubmit?: string;
@@ -31,13 +33,12 @@ export function ChatComposer({
   placeholder,
   lead,
   insetFooter,
+  insetEnd,
   composerClassName,
   testIdInput = "input-chat-message",
   testIdSubmit = "button-chat-submit",
 }: ChatComposerProps) {
   useAutoResizeTextarea(inputRef, value, { minPx: 56, maxPx: 160 });
-
-  const showSendButton = canSend || loading;
 
   return (
     <>
@@ -67,21 +68,13 @@ export function ChatComposer({
           />
           <div className="mt-1 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">{insetFooter}</div>
-            <div
-              className={cn(
-                "shrink-0 overflow-hidden transition-[width,opacity,transform] duration-300 ease-out motion-reduce:transition-none",
-                showSendButton
-                  ? "w-8 translate-x-0 scale-100 opacity-100"
-                  : "w-0 translate-x-1 scale-90 opacity-0 pointer-events-none",
-              )}
-              aria-hidden={!showSendButton}
-            >
+            <div className="flex shrink-0 items-center gap-1.5">
+              {insetEnd}
               <button
                 type="button"
                 onClick={onSend}
                 disabled={!canSend}
-                tabIndex={showSendButton ? 0 : -1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-[filter,opacity] duration-200 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-35"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-35"
                 data-testid={testIdSubmit}
                 aria-label="Send message"
                 title="Send"

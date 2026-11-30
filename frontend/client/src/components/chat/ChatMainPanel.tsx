@@ -315,6 +315,25 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                           />
                         ) : undefined
                       }
+                      insetEnd={
+                        !offlineMode && activeChat?.model && modelOptions.length > 0 ? (
+                          !asked ? (
+                            <ModelPicker
+                              models={modelOptions}
+                              value={activeChat.model}
+                              onChange={(name) => void selectModel(name)}
+                              disabled={loading}
+                            />
+                          ) : (
+                            <span
+                              className="inline-flex shrink-0 items-center rounded-md border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground"
+                              data-testid="text-chat-model"
+                            >
+                              {activeChat.model}
+                            </span>
+                          )
+                        ) : undefined
+                      }
                       insetFooter={
                         offlineMode ? (
                           <span className="text-[11px] font-medium text-muted-foreground">
@@ -327,23 +346,6 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                               onScopeChange={setResearchScope}
                               disabled={loading}
                             />
-                            {activeChat?.model && modelOptions.length > 0 ? (
-                              !asked ? (
-                                <ModelPicker
-                                  models={modelOptions}
-                                  value={activeChat.model}
-                                  onChange={(name) => void selectModel(name)}
-                                  disabled={loading}
-                                />
-                              ) : (
-                                <span
-                                  className="inline-flex shrink-0 items-center rounded-md border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground"
-                                  data-testid="text-chat-model"
-                                >
-                                  {activeChat.model}
-                                </span>
-                              )
-                            ) : null}
                             {canCompare ? (
                               <CompareModeToggle
                                 on={compareMode}
