@@ -4,6 +4,7 @@ import re
 from typing import AsyncGenerator, List, Dict, Any
 from app import logger
 from app.core.config import config
+from app.utils.bbox_utils import as_list, filter_highlight_bboxes
 from app.services.langchain_handler.langchain_service import get_llm
 from app.services.langchain_handler.tool_definitions import CompareResearch, FetchResearch, get_tool_schemas
 from app.services.session_title_service import SessionTitleService
@@ -133,8 +134,33 @@ class ChatbotService:
         if not text:
             return set()
 
-        ids = re.findall(r"Source ID:\s*\[([^\]]+)\]", text)
+        ids = re.findall(r"\[([0-9a-fA-F]{16,64}_c\d+)\]", text)
         return {i.lower() for i in ids if i}
+
+    @staticmethod
+    def _section_sources(chunks: List[dict], cited: set[str] | None = None) -> List[dict]:
+        """One source per child slice. ``cited`` keeps only ids the answer used."""
+        out = []
+        for chunk in chunks:
+            if "chunk_a" in chunk:
+                out.append(chunk)
+                continue
+            for section in chunk["sections"]:
+                if cited is not None and section["id"].lower() not in cited:
+                    continue
+                meta = section["meta"]
+                out.append({
+                    "id": section["id"],
+                    "content": section["text"],
+                    "title": chunk["title"],
+                    "filename": chunk["filename"],
+                    "doc_id": chunk["doc_id"],
+                    "pages": as_list(meta["pages"]),
+                    "bboxes": chunk["bboxes"],
+                    "precise_bboxes": filter_highlight_bboxes(as_list(meta["bboxes"])),
+                    "score": chunk["score"],
+                })
+        return out
 
     @staticmethod
     def _sanitize_citations_stream(text: str, allowed_ids: set[str]) -> str:
@@ -310,8 +336,11 @@ class ChatbotService:
                     )
                     if prefetch_result.get("context_text"):
                         pinned_sources = prefetch_result.get("sources", [])
-
-                        yield f"data: {json.dumps({'sources': pinned_sources}, ensure_ascii=False)}\n\n"
+                        pending_sources.extend(pinned_sources)
+                        for src in pinned_sources:
+                            for section in src["sections"]:
+                                seen_source_ids.add(section["id"])
+                        yield f"data: {json.dumps({'sources': self._section_sources(pinned_sources)}, ensure_ascii=False)}\n\n"
                         base = lc_messages[-1].content if lc_messages else query
                         augmented_content = (
                             f"{base}\n\n"
@@ -435,6 +464,8 @@ class ChatbotService:
                             if src_id and src_id not in seen_source_ids:
                                 pending_sources.append(src)
                                 seen_source_ids.add(src_id)
+                                for section in src["sections"]:
+                                    seen_source_ids.add(section["id"])
                                 new_chunks.append(src)
 
                         if new_chunks:
@@ -443,8 +474,7 @@ class ChatbotService:
                         else:
                             tool_result_content = "All retrieved sources were already present in your context. No new information found."
                         allowed_source_ids |= self._extract_source_ids_from_context(tool_result_content)
-
-                        yield f"data: {json.dumps({'sources': pending_sources}, ensure_ascii=False)}\n\n"
+                        yield f"data: {json.dumps({'sources': self._section_sources(pending_sources)}, ensure_ascii=False)}\n\n"
                     else:
                         tool_result_content = str(tool_result)
 
@@ -467,7 +497,9 @@ class ChatbotService:
                         llm_for_turn = llm
 
                 else:
-                    final_sources = pending_sources if pending_sources else None
+                    cited = {i.lower() for i in re.findall(r"\[([0-9a-fA-F]{16,64}_c\d+)\]", final_content)}
+                    final_sources = self._section_sources(pending_sources, cited)
+                    yield f"data: {json.dumps({'sources': final_sources}, ensure_ascii=False)}\n\n"
                     await self.store.add_message(session_id, ai_msg_dict, sources=final_sources)
                     pending_sources = []
                     if title_task is not None:
