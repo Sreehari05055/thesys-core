@@ -172,17 +172,20 @@ class LocalRAGPipeline(BaseRAGPipeline):
             return
         BaseRAGPipeline.session_indices[session_id] = self._fresh_index(session_id)
 
-    async def add_to_index(self, session_id: str, file_paths: List[str], offline: bool = False):
+    async def add_to_index(self, session_id: str, file_paths: List[str], offline: bool = False) -> dict:
+        """Index the files. Returns ``{filename: doi-or-arxiv-or-None}`` from the Docling text."""
         def _work():
-            nodes = _pdf_docs_to_nodes(
-                list(iter_documents(self._files_dir(session_id), file_paths, offline=offline)),
-                session_id,
-            )
+            docs = list(iter_documents(self._files_dir(session_id), file_paths, offline=offline))
+            nodes = _pdf_docs_to_nodes(docs, session_id)
             index = self._fresh_index(session_id)
             index.insert_nodes(nodes)
-            return index
+            return index, {
+                doc["metadata"]["filename"]: doc["identifier"] for doc in docs
+            }
 
-        BaseRAGPipeline.session_indices[session_id] = await asyncio.to_thread(_work)
+        index, identifiers = await asyncio.to_thread(_work)
+        BaseRAGPipeline.session_indices[session_id] = index
+        return identifiers
 
     async def delete_doc_vectors(self, session_id: str, doc_ids: list[str]) -> None:
         ids = list(dict.fromkeys(
