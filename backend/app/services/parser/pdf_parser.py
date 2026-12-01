@@ -16,7 +16,7 @@ from docling_rs import (
 from docling_parse.pdf_parser import ContentConfig, ContentLevel, DoclingPdfParser
 from docling_rs.options import PictureDescriptionApiOptions
 from docling_core.types.doc import CodeItem, DocItemLabel, PictureItem, SectionHeaderItem, TableItem
-from docling_core.types.doc.document import CodeItem
+from docling_core.types.doc.document import CodeItem, ContentLayer
 from app import logger
 from app.core.config import config
 from docling_core.types.doc.base import BoundingBox, CoordOrigin
@@ -50,6 +50,31 @@ _SKIP_LABELS = frozenset(
         DocItemLabel.DOCUMENT_INDEX,
     }
 )
+
+def _identifier_from_text(text: str) -> str | None:
+    arxiv_match = re.search(r"arXiv[:\s]*(\d{4}\.\d{4,5})", text, re.IGNORECASE)
+    if arxiv_match:
+        return f"https://arxiv.org/abs/{arxiv_match.group(1)}"
+    doi_match = re.search(r"10\.\d{4,9}/[^\s\"'<>\]]+", text)
+    if doi_match:
+        return doi_match.group(0).rstrip(".")
+    return None
+
+def _identifier_from_doc(doc) -> str | None:
+    layers = {ContentLayer.BODY, ContentLayer.FURNITURE}
+    parts = []
+    for page_no in (1, 2):
+        for root in (doc.body, doc.furniture):
+            for item, _level in doc.iterate_items(
+                root=root,
+                page_no=page_no,
+                included_content_layers=layers,
+            ):
+                text = (getattr(item, "text", None) or getattr(item, "orig", None) or "").strip()
+                if text:
+                    parts.append(text)
+    return _identifier_from_text("\n".join(parts))
+
 
 def clean_for_embeddings(text: str) -> str:
     """Normalize mojibake and collapse runaway whitespace before embedding."""
@@ -311,6 +336,7 @@ class PDFExtractor:
             return {
                 "page_data": dict(page_data),
                 "title": doc_title,
+                "identifier": _identifier_from_doc(doc),
                 "metadata": {
                     "file_type": "pdf",
                     "source": filepath,
