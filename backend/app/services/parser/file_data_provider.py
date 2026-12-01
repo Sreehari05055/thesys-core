@@ -29,6 +29,7 @@ def iter_documents(data_dir: str, file_paths: list = None, offline: bool = False
                 "id": doc_id_for_filename(filename),
                 "title": raw_data["title"],
                 "page_data": raw_data["page_data"],
+                "identifier": raw_data["identifier"],
                 "metadata": {
                     **raw_meta,
                     "filename": filename,
