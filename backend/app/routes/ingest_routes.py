@@ -157,27 +157,29 @@ async def ingest_files(
         reserved.add(item["filename"])
 
     saved_paths = []
-    citations_service = request.app.state.citations_service
     for item in to_ingest:
         path = await history_store.save_rag_file_bytes(
             session_id, item["filename"], item["content"], mime_type=item["mime"]
         )
         saved_paths.append(path)
-        if item["filename"].lower().endswith(".pdf"):
-            paper_id = item.get("paper_id")
-            identifier = paper_id or await citations_service._extract_identifier_from_pdf(path)
-            await history_store.save_file_metadata(
-                session_id,
-                item["filename"],
-                {
-                    "identifier": identifier,
-                    "verified": bool(identifier),
-                    "uploaded_at": datetime.now().isoformat(),
-                },
-            )
 
     saved_paths = list(dict.fromkeys(saved_paths))
-    await request.app.state.rag_service.rag_pipeline.add_to_index(session_id, saved_paths, offline=offline)
+    identifiers = await request.app.state.rag_service.rag_pipeline.add_to_index(
+        session_id, saved_paths, offline=offline
+    )
+    for item in to_ingest:
+        if not item["filename"].lower().endswith(".pdf"):
+            continue
+        identifier = item.get("paper_id") or identifiers.get(item["filename"])
+        await history_store.save_file_metadata(
+            session_id,
+            item["filename"],
+            {
+                "identifier": identifier,
+                "verified": bool(identifier),
+                "uploaded_at": datetime.now().isoformat(),
+            },
+        )
 
     names = sorted({os.path.basename(p) for p in saved_paths})
     await history_store.add_message(session_id, {
