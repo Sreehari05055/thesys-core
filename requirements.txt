@@ -27,10 +27,14 @@ langchain-openai>=1.0.0
 openai>=1.40.0
 typesafe-sdk>=0.1.0
 
+# --- Token counting (OpenAI o200k; model names like gpt-6-luna are not in tiktoken's table) ---
+tiktoken>=0.9.0
+
 # --- Local models / hardware ---
-transformers>=4.40.0
-torch>=2.0.0
+# torch is imported by hardware.py. transformers is not imported directly;
+# sentence-transformers and FlagEmbedding require it.
 psutil>=5.9.0
+torch>=2.2.0
 
 # --- PDF parse / text cleanup ---
 # docling-core 2.106+ accepts the document schema docling-rs writes.
