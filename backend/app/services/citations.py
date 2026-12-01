@@ -1,10 +1,8 @@
 from app import logger
 import asyncio
 import httpx
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote
-import fitz
-import re
 from app.core.config import config
 
 
@@ -19,43 +17,6 @@ class CitationsService:
         self._owns_client = http_client is None
         self.http_client = http_client or httpx.AsyncClient(timeout=config.HTTP_TIMEOUT)
         self.api_base_url = "https://api.citeas.org/product"
-
-    def _extract_identifier_from_pdf_sync(self, filename: str) -> Optional[str]:
-        with fitz.open(filename) as doc:
-            meta = doc.metadata or {}
-            subject = meta.get("subject", "") or ""
-
-            doi_match = re.search(r'10\.\d{4,9}/[^\s"\'<>]+', subject)
-            if doi_match:
-                return doi_match.group(0).rstrip(".")
-
-            first_pages_text = ""
-            for page in doc[:2]:
-                first_pages_text += page.get_text()
-
-            arxiv_match = re.search(r'arXiv[:\s]*([\d]{4}\.[\d]{4,5})', first_pages_text, re.IGNORECASE)
-            if arxiv_match:
-                return f"https://arxiv.org/abs/{arxiv_match.group(1)}"
-
-            doi_match = re.search(r'10\.\d{4,9}/[^\s"\'<>\]]+', first_pages_text)
-            if doi_match:
-                return doi_match.group(0).rstrip(".")
-
-            title = meta.get("title", "").strip()
-            if title:
-                return title
-        return None
-
-    async def _extract_identifier_from_pdf(self, filename: str) -> Optional[str]:
-        """Extract a DOI, arXiv ID, or title from a local PDF file."""
-        try:
-            return await asyncio.to_thread(self._extract_identifier_from_pdf_sync, filename)
-        except FileNotFoundError:
-            logger.error(f"PDF file not found: {filename}", exc_info=True)
-            return None
-        except Exception as exc:
-            logger.error(f"Unexpected error during PDF identifier extraction: {exc}", exc_info=True)
-            return None
 
     async def _fetch_citeas(self, citation_input: str) -> Any:
         """One CiteAs lookup — GET /product/{resource}?email=..."""
