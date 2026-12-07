@@ -14,6 +14,10 @@ from app.prompts import (
 )
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, ToolMessage, BaseMessage
 
+# md5 + _cN/_pN, plus bare hex the model invents
+_CITE_BRACKET = re.compile(r"\[([0-9a-fA-F]{8,64}(?:_[cp]\d+)?)\]")
+_INCOMPLETE_CITE = re.compile(r"\[[0-9a-fA-F]{0,64}(?:_[cp]\d*)?$")
+
 class ChatbotService:
     def __init__(self, system_prompt: str, store, rag_service=None,scholar_service=None):
         from app.services.langchain_handler.tool_executor import ToolExecutor
@@ -126,25 +130,13 @@ class ChatbotService:
 
     @staticmethod
     def _extract_source_ids_from_context(text: str) -> set[str]:
-        """Extract allowed Source IDs from formatted RAG context.
-
-        The context is formatted with lines like: `Source ID: [<id>]`.
-        We accept the full token inside brackets and normalize to lowercase.
-        """
-        if not text:
-            return set()
-
-        ids = re.findall(r"\[([0-9a-fA-F]{16,64}_c\d+)\]", text)
-        return {i.lower() for i in ids if i}
+        return {i.lower() for i in _CITE_BRACKET.findall(text or "")}
 
     @staticmethod
     def _section_sources(chunks: List[dict], cited: set[str] | None = None) -> List[dict]:
         """One source per child slice. ``cited`` keeps only ids the answer used."""
         out = []
         for chunk in chunks:
-            if "chunk_a" in chunk:
-                out.append(chunk)
-                continue
             for section in chunk["sections"]:
                 if cited is not None and section["id"].lower() not in cited:
                     continue
@@ -163,40 +155,21 @@ class ChatbotService:
         return out
 
     @staticmethod
-    def _sanitize_citations_stream(text: str, allowed_ids: set[str]) -> str:
-        """Remove citation tokens not present in `allowed_ids`.
-        Only affects bracket tokens that look like our chunk ids: `[<hex>_cN]`.
-        """   
-        chunk_id_pat = r"\[([0-9a-fA-F]{16,64}_c\d+)\]"
-        if not allowed_ids:
-            return re.sub(chunk_id_pat, "", text)
-
-        def _repl(m: re.Match) -> str:
-            token = m.group(1).lower()
-            return m.group(0) if token in allowed_ids else ""
-
-        return re.sub(chunk_id_pat, _repl, text)
+    def _hit_source(chunk: dict) -> dict:
+        return ChatbotService._section_sources([chunk], {chunk["id"].lower()})[0]
 
     @staticmethod
-    def _source_ids_from_stored_messages(stored_messages: List[Dict[str, Any]]) -> set[str]:
-        """Collect chunk IDs from persisted message sources and inline citations."""
-        ids: set[str] = set()
-        chunk_id_pat = r"([0-9a-fA-F]{16,64}_c\d+)"
-        for msg in stored_messages:
-            for src in msg.get("sources") or []:
-                if isinstance(src, dict):
-                    if src.get("id"):
-                        ids.add(str(src["id"]).lower())
-                    for side in ("chunk_a", "chunk_b"):
-                        side_src = src.get(side)
-                        if isinstance(side_src, dict) and side_src.get("id"):
-                            ids.add(str(side_src["id"]).lower())
-            if msg.get("role") not in ("assistant", "tool"):
-                continue
-            content = msg.get("content") or ""
-            ids.update(m.lower() for m in re.findall(chunk_id_pat, content))
-            ids |= ChatbotService._extract_source_ids_from_context(content)
-        return ids
+    def _sanitize_citations_stream(text: str, allowed_ids: set[str]) -> str:
+        def _repl(m: re.Match) -> str:
+            return m.group(0) if m.group(1).lower() in allowed_ids else ""
+        return _CITE_BRACKET.sub(_repl, text)
+
+    @staticmethod
+    def _hold_incomplete_cite(text: str) -> tuple[str, str]:
+        m = _INCOMPLETE_CITE.search(text)
+        if not m:
+            return text, ""
+        return text[: m.start()], m.group(0)
 
     async def _generate_response(self, session_id: str, query: str, settings: Dict[str, Any]) -> AsyncGenerator[str, None]:
         try:
@@ -236,7 +209,7 @@ class ChatbotService:
                     session_id=session_id,
                     search_params=search_params,
                 )
-                sources = result.get("sources") or []
+                sources = [self._hit_source(c) for c in (result.get("sources") or [])]
                 if sources:
                     yield f"data: {json.dumps({'sources': sources}, ensure_ascii=False)}\n\n"
                 await self.store.add_message(
@@ -244,7 +217,6 @@ class ChatbotService:
                     {"role": "assistant", "content": ""},
                     sources=sources or None,
                 )
-                yield f"data: {json.dumps({'end': True, 'content_final': ''}, ensure_ascii=False)}\n\n"
                 return
 
             pending_sources = []
@@ -314,17 +286,9 @@ class ChatbotService:
 
             source_ids = search_params.get("source_ids") or []
             llm_for_turn = llm_with_tools
-            session_source_ids = {
-                sid.lower() for sid in await self.store.get_session_source_ids(session_id)
-            }
-            session_source_ids |= self._source_ids_from_stored_messages(stored_msgs)
-            allowed_source_ids: set[str] = set(session_source_ids)
-            if session_source_ids:
-                logger.info(
-                    "Session %s: %d historical source id(s) allowed for citations",
-                    session_id,
-                    len(session_source_ids),
-                )
+            allowed_source_ids = self._extract_source_ids_from_context(
+                "\n".join(m.get("content") or "" for m in history if m.get("role") in ("assistant", "tool"))
+            )
             if source_ids and not compare_mode:
                 allowed_source_ids |= {str(s).lower() for s in source_ids if s}
                 try:
@@ -360,6 +324,7 @@ class ChatbotService:
 
             while True:
                 accumulated_msg = None
+                cite_buf = ""
                 async for chunk in llm_for_turn.astream(lc_messages):
                     if accumulated_msg is None:
                         accumulated_msg = chunk
@@ -367,9 +332,15 @@ class ChatbotService:
                         accumulated_msg += chunk
 
                     if chunk.text:
-                        emit = self._sanitize_citations_stream(chunk.text, allowed_source_ids)
+                        ready, cite_buf = self._hold_incomplete_cite(cite_buf + chunk.text)
+                        emit = self._sanitize_citations_stream(ready, allowed_source_ids)
                         if emit:
                             yield f"data: {json.dumps({'content': emit}, ensure_ascii=False)}\n\n"
+
+                if cite_buf:
+                    emit = self._sanitize_citations_stream(cite_buf, allowed_source_ids)
+                    if emit:
+                        yield f"data: {json.dumps({'content': emit}, ensure_ascii=False)}\n\n"
 
                 if not accumulated_msg:
                     break
@@ -422,7 +393,6 @@ class ChatbotService:
                             session_id, {"role": "assistant", "content": err},
                         )
                         yield f"data: {json.dumps({'content': err}, ensure_ascii=False)}\n\n"
-                        yield f"data: {json.dumps({'end': True, 'content_final': err}, ensure_ascii=False)}\n\n"
                         break
 
                     tool_result_content = ""
@@ -442,14 +412,18 @@ class ChatbotService:
                                 or "No matching papers found."
                             )
                     elif isinstance(tool_result, dict) and tool_result.get("type") == "compare_research":
-                        sources = tool_result.get("sources", [])
-                        pending_sources.extend(sources)
-                        for src in sources:
-                            for side in ("chunk_a", "chunk_b"):
-                                sid = (src.get(side) or {}).get("id")
-                                if sid:
-                                    seen_source_ids.add(sid)
-                                    allowed_source_ids.add(str(sid).lower())
+                        for src in tool_result.get("sources", []):
+                            a = self._hit_source(src["chunk_a"])
+                            b = self._hit_source(src["chunk_b"])
+                            pending_sources.append({
+                                "choice": src["choice"],
+                                "confidence": src["confidence"],
+                                "chunk_a": a,
+                                "chunk_b": b,
+                            })
+                            for sid in (a["id"], b["id"]):
+                                seen_source_ids.add(sid)
+                                allowed_source_ids.add(sid.lower())
                         tool_result_content = tool_result.get("context_text") or "No comparison results."
                         allowed_source_ids |= self._extract_source_ids_from_context(tool_result_content)
                         if pending_sources:
@@ -495,16 +469,22 @@ class ChatbotService:
                         llm_for_turn = llm
 
                 else:
-                    cited = {i.lower() for i in re.findall(r"\[([0-9a-fA-F]{16,64}_c\d+)\]", final_content)}
-                    final_sources = self._section_sources(pending_sources, cited)
-                    yield f"data: {json.dumps({'sources': final_sources}, ensure_ascii=False)}\n\n"
+                    if compare_mode:
+                        final_sources = pending_sources
+                    else:
+                        cited = {i.lower() for i in _CITE_BRACKET.findall(final_content)}
+                        have = {s["id"].lower() for s in self._section_sources(pending_sources, cited)}
+                        missing = cited - have
+                        if missing:
+                            pending_sources.extend(await self.rag_service.chunks_by_ids(session_id, list(missing)))
+                        final_sources = self._section_sources(pending_sources, cited)
+                        yield f"data: {json.dumps({'sources': final_sources}, ensure_ascii=False)}\n\n"
                     await self.store.add_message(session_id, ai_msg_dict, sources=final_sources)
                     pending_sources = []
                     if title_task is not None:
                         title = await title_task
                         if title:
                             yield f"data: {json.dumps({'session_title': title}, ensure_ascii=False)}\n\n"
-                    yield f"data: {json.dumps({'end': True, 'content_final': final_content}, ensure_ascii=False)}\n\n"
                     break
 
         except Exception as e:
