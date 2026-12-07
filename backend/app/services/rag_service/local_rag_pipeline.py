@@ -216,7 +216,7 @@ class LocalRAGPipeline(BaseRAGPipeline):
     def _fill_parent_text(self, session_id: str, rows: list) -> list:
         if not rows:
             return rows
-        parent_ids = [r["parent_id"] for r in rows]
+        parent_ids = list(dict.fromkeys(r["parent_id"] for r in rows))
         data = self._collection(session_id).get(ids=parent_ids, include=["documents", "metadatas"])
         text_by_id = dict(zip(data["ids"], data["documents"]))
         meta_by_id = dict(zip(data["ids"], data["metadatas"]))
