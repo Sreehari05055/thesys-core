@@ -245,7 +245,6 @@ class ChunkingService:
                     "role": "child",
                     "parent_id": parent_id,
                     "parent_pages": meta.get("pages") or [],
-                    "parent_bboxes": parent_boxes,
                 }
                 if meta.get("reference_section"):
                     row["reference_section"] = True

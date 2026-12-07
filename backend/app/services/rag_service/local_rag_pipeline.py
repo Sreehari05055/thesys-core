@@ -29,7 +29,6 @@ _EXCLUDE_EMBED = [
     "parent_id",
     "parent_text",
     "parent_pages",
-    "parent_bboxes",
     "parent_reference_section",
 ]
 _EXCLUDE_LLM = ["bboxes", "pages", "file_type", "reference_section"]
@@ -218,10 +217,12 @@ class LocalRAGPipeline(BaseRAGPipeline):
         if not rows:
             return rows
         parent_ids = [r["parent_id"] for r in rows]
-        data = self._collection(session_id).get(ids=parent_ids, include=["documents"])
+        data = self._collection(session_id).get(ids=parent_ids, include=["documents", "metadatas"])
         text_by_id = dict(zip(data["ids"], data["documents"]))
+        meta_by_id = dict(zip(data["ids"], data["metadatas"]))
         for r in rows:
             r["content"] = text_by_id[r["parent_id"]]
+            r["bboxes"] = filter_highlight_bboxes(as_list(meta_by_id[r["parent_id"]]["bboxes"]))
 
         children = self._collection(session_id).get(
             where={"parent_id": {"$in": parent_ids}},
@@ -236,7 +237,7 @@ class LocalRAGPipeline(BaseRAGPipeline):
             r["sections"] = [{"id": nid, "text": text.strip(), "meta": meta} for nid, text, meta in slices]
         return rows
         
-    def _chunks_by_ids(self, session_id: str, chunk_ids: list) -> list:
+    async def _chunks_by_ids(self, session_id: str, chunk_ids: list) -> list:
         data = self._collection(session_id).get(
             ids=list(chunk_ids),
             include=["documents", "metadatas"],
@@ -255,7 +256,7 @@ class LocalRAGPipeline(BaseRAGPipeline):
         search_params = search_params or {}
         source_ids = search_params.get("source_ids")
         if source_ids:
-            return self._chunks_by_ids(session_id, source_ids)
+            return await self._chunks_by_ids(session_id, source_ids)
         await self._load_index(session_id)
         rows = await self._retrieve_from_session_index(
             questions, user_query, session_id, search_params, top_n
@@ -270,10 +271,15 @@ class LocalRAGPipeline(BaseRAGPipeline):
         if where:
             get_kwargs["where"] = where
         data = self._collection(session_id).get(**get_kwargs)
+        records = list(zip(data["ids"], data["documents"], data["metadatas"]))
+        parent_boxes = {
+            nid: meta["bboxes"]
+            for nid, _, meta in records
+            if meta.get("role") == "parent"
+        }
         rows = []
         seen_parents = set()
-        for nid, text, meta in zip(data["ids"], data["documents"], data["metadatas"]):
-            meta = meta or {}
+        for nid, text, meta in records:
             if meta.get("reference_section"):
                 continue
             parent_id = meta.get("parent_id") or nid
@@ -287,7 +293,7 @@ class LocalRAGPipeline(BaseRAGPipeline):
                 "filename": meta.get("filename") or "",
                 "title": meta.get("title") or "",
                 "pages": as_list(meta.get("parent_pages") or meta.get("pages")),
-                "bboxes": as_list(meta.get("parent_bboxes") or meta.get("bboxes")),
+                "bboxes": as_list(parent_boxes[parent_id]),
             })
         return rows
 

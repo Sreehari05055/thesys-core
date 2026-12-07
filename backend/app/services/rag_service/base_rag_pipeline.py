@@ -76,11 +76,10 @@ class BaseRAGPipeline:
 
     @staticmethod
     def _corpus_display_fields(meta: dict, child_text: str) -> tuple[str, list, list, list]:
-        """Child hit fields; content is replaced with parent text after get(ids=parent_id)."""
+        """Child hit fields. Parent text and line-boxes are filled from the parent row."""
         pages = as_list(meta["parent_pages"])
-        bboxes = filter_highlight_bboxes(as_list(meta["parent_bboxes"]))
-        precise_bboxes = filter_highlight_bboxes(as_list(meta.get("bboxes")))
-        return child_text.strip(), pages, bboxes, precise_bboxes
+        precise_bboxes = filter_highlight_bboxes(as_list(meta["bboxes"]))
+        return child_text.strip(), pages, [], precise_bboxes
 
     @staticmethod
     def chunk_dict_from_row(
