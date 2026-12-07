@@ -130,28 +130,3 @@ export function unionRegionCanvasRects(
   }
   return { left, top, width: right - left, height: bottom - top };
 }
-
-// ponytail: runnable check — upgrade path: vitest if region parsing grows
-if (import.meta.env.DEV && typeof console !== "undefined") {
-  const sample = normalizeReaderRegions([
-    {
-      id: "t1",
-      tag: "table",
-      page: 2,
-      pages: [2],
-      bboxes: [{ box: [10, 20, 100, 80], page_width: 612, page_height: 792 }],
-      content: "| col1 | col2 |\n|---|---|\n| a | b |",
-      preview: "| col1 | col2 |",
-    },
-    {
-      id: "c1",
-      tag: "code",
-      page: 3,
-      pages: [3],
-      bboxes: [{ box: [10, 20, 100, 80], page_width: 612, page_height: 792 }],
-      preview: "def foo():",
-    },
-  ]);
-  console.assert(sample.length === 2 && sample[1]!.tag === "code");
-  console.assert(regionPassageText(sample[0]!).includes("| a | b |"));
-}

@@ -37,6 +37,49 @@ function parseStreamPayload(data: Record<string, unknown>): ChatStreamEvent | nu
   return null;
 }
 
+type FrameScheduler = {
+  request: (cb: () => void) => number;
+  cancel: (id: number) => void;
+};
+
+/**
+ * Append tokens immediately, paint at most once per frame.
+ * ponytail: one frame of batching; if full-message markdown still janks, coalesce to a 50ms timer.
+ */
+export function createStreamContentPainter(
+  apply: (text: string) => void,
+  frames: FrameScheduler = {
+    request: (cb) => requestAnimationFrame(cb),
+    cancel: (id) => cancelAnimationFrame(id),
+  },
+) {
+  let raw = "";
+  let frame: number | null = null;
+  const paint = () => apply(raw);
+  return {
+    push(chunk: string) {
+      if (!chunk) return;
+      raw += chunk;
+      if (frame !== null) return;
+      frame = frames.request(() => {
+        frame = null;
+        paint();
+      });
+    },
+    flush() {
+      if (frame === null) return;
+      frames.cancel(frame);
+      frame = null;
+      paint();
+    },
+    cancel() {
+      if (frame === null) return;
+      frames.cancel(frame);
+      frame = null;
+    },
+  };
+}
+
 /** Consume an SSE chat response body and dispatch parsed events. */
 export async function consumeChatSseStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,

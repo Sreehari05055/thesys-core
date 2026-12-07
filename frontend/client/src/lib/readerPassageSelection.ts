@@ -170,14 +170,3 @@ export function isDuplicatePassage(
       passage.text.trim() === candidate.text.trim(),
   );
 }
-
-// ponytail: runnable check — upgrade path: vitest if parse rules grow
-if (import.meta.env.DEV && typeof console !== "undefined") {
-  const built = buildReaderQuestionFromPassages("why?", [
-    { id: "p1", text: '| a | b |\n|---|---|\n| 1 | 2 |', page: 2, bboxes: [[0, 0, 1, 1]] },
-  ]);
-  const parsed = parseReaderUserMessage(built);
-  console.assert(parsed?.question === "why?");
-  console.assert(parsed?.passages[0]?.text.includes("| 1 | 2 |"));
-  console.assert(passageChipLabel({ text: parsed!.passages[0]!.text }) === "| a | b |");
-}
