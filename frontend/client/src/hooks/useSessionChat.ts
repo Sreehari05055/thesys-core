@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { API_URLS } from "@/config";
 import { CHAT_STREAM_ERROR, getApiErrorMessage } from "@/lib/apiErrors";
-import { consumeChatSseStream } from "@/lib/chatStream";
+import { consumeChatSseStream, createStreamContentPainter } from "@/lib/chatStream";
 import {
   buildChatPostBody,
   chatQuestionText,
@@ -85,7 +85,9 @@ export function useSessionChat(
       abortRef.current?.abort();
       abortRef.current = new AbortController();
 
-      let botRaw = "";
+      const contentPaint = createStreamContentPainter((text) => {
+        setMessages((prev) => updateLastBotMessage(prev, { text, raw: text }));
+      });
       try {
         const response = await apiFetch(
           API_URLS.chat,
@@ -121,9 +123,7 @@ export function useSessionChat(
               );
               break;
             case "content":
-              if (!event.text) break;
-              botRaw += event.text;
-              setMessages((prev) => updateLastBotMessage(prev, { text: botRaw, raw: botRaw }));
+              contentPaint.push(event.text);
               break;
             default:
               break;
@@ -132,6 +132,7 @@ export function useSessionChat(
 
         return true;
       } catch {
+        contentPaint.cancel();
         setMessages((prev) =>
           updateLastBotMessage(prev, {
             text: CHAT_STREAM_ERROR,
@@ -140,6 +141,7 @@ export function useSessionChat(
         );
         return false;
       } finally {
+        contentPaint.flush();
         setLoading(false);
         abortRef.current = null;
       }

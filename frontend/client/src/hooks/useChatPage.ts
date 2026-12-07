@@ -37,7 +37,7 @@ import {
   streamingTurnMessages,
 } from "@/lib/conversationApi";
 import { buildConversationSourceIndex, collectCitedConversationSources, collectCompareRelations, collectOfflineQueryTurns, appendPendingChatSource, flattenRelationChunks, normalizeChatSources, normalizeCompareRelations, updateLastBotMessage } from "@/lib/chatMessages";
-import { consumeChatSseStream } from "@/lib/chatStream";
+import { consumeChatSseStream, createStreamContentPainter } from "@/lib/chatStream";
 import { preserveScrollPosition, scrollChatToBottom } from "@/lib/chatScroll";
 import type { RightPanelTab } from "@/types/chat";
 import { getDocDisplayName, getDocId } from "@/lib/sourceDoc";
@@ -748,7 +748,10 @@ export function useChatPage() {
     scrollToBottom();
 
     abortControllerRef.current = new AbortController();
-    let botRaw = "";
+    const contentPaint = createStreamContentPainter((text) => {
+      setMessages((prev) => updateLastBotMessage(prev, { text, raw: text }));
+      scrollToBottom();
+    });
 
     try {
       const response = await apiFetch(
@@ -847,16 +850,14 @@ export function useChatPage() {
             break;
           }
           case "content":
-            if (!event.text) break;
-            botRaw += event.text;
-            setMessages((prev) => updateLastBotMessage(prev, { text: botRaw, raw: botRaw }));
-            scrollToBottom();
+            contentPaint.push(event.text);
             break;
           default:
             break;
         }
       });
     } catch {
+      contentPaint.cancel();
       setMessages((prev) =>
         updateLastBotMessage(prev, {
           text: CHAT_STREAM_ERROR,
@@ -864,6 +865,7 @@ export function useChatPage() {
         }),
       );
     } finally {
+      contentPaint.flush();
       setLoading(false);
       setSummaryLoading(false);
       abortControllerRef.current = null;
