@@ -390,12 +390,12 @@ def get_system_prompt() -> str:
     - When a claim includes math, end the math first, then cite in a separate [source_id].
 
     CORRECT:
-    "The model minimizes loss L = CE(y, ŷ) [abc123def]."
-    "Accuracy improves with depth: \\(A = f(d)\\) [abc123def]."
+    "The model minimizes loss L = CE(y, ŷ) [source_id]."
+    "Accuracy improves with depth: \\(A = f(d)\\) [source_id]."
 
     INCORRECT:
-    "The model minimizes loss L = CE(y, ŷ)[abc123def]."  (citation inside the formula)
-    "\\(L = CE(y, ŷ)[abc123def]\\)"  (citation inside math delimiters)
+    "The model minimizes loss L = CE(y, ŷ)[source_id]."  (citation inside the formula)
+    "\\(L = CE(y, ŷ)[source_id]\\)"  (citation inside math delimiters)
 
     If retrieval is not used, or no source IDs are returned:
 
