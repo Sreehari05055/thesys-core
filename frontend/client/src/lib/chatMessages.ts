@@ -602,23 +602,3 @@ export function updateLastBotMessage(
   }
   return updated;
 }
-
-// ponytail: follow-up Ask cites pair chunk ids that live on an earlier compare message
-{
-  const pair: Source = {
-    id: "1883d7fb8a84291a26236be42276a04c_c36",
-    content: "no effect",
-    title: "ranehill.pdf",
-    pages: [2],
-    bboxes: [],
-    precise_bboxes: [],
-    score: 1,
-  };
-  const cited = collectCitedConversationSources([
-    { sender: "bot", text: "first", sources: [pair] },
-    { sender: "bot", text: `no effect [${pair.id}]` },
-  ]);
-  if (!cited.some((s) => s.id === pair.id)) {
-    throw new Error("collectCitedConversationSources should resolve pair ids cited on a later turn");
-  }
-}
