@@ -14,6 +14,10 @@ class RAGExecutionService:
     def __init__(self, pipeline=None):
         self.rag_pipeline = pipeline
 
+    async def chunks_by_ids(self, session_id: str, ids: List[str]) -> List[Dict[str, Any]]:
+        chunks = await self.rag_pipeline._chunks_by_ids(session_id, ids)
+        return [_public_chunk(c) for c in chunks]
+
     @staticmethod
     def format_context(context_list: List[dict]) -> str:
         """Format a list of chunks into a string for the LLM."""
