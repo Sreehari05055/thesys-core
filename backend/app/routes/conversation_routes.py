@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from app.core.config import config
 from app.routes.session_guard import SessionId
-from app.schemas.schemas import SettingsRequest
+from app.schemas.schemas import REASONING_EFFORTS, SettingsRequest
 
 router = APIRouter()
 
@@ -26,6 +26,7 @@ async def load_conversation(request: Request, session_id: SessionId):
         "title": title,
         "offline": bool(settings.get("offline")),
         "model": settings.get("model") or "",
+        "reasoning_effort": settings["reasoning_effort"],
         "messages": messages,
     })
 
@@ -60,6 +61,7 @@ async def new_conversation(request: Request):
         "session_id": session_id,
         "offline": offline,
         "model": settings.get("model") or "",
+        "reasoning_effort": settings["reasoning_effort"],
         "message": "New conversation created",
     })
 
@@ -68,7 +70,7 @@ async def new_conversation(request: Request):
 async def list_models(request: Request):
     """Active chat models for the session dropdown."""
     models = await request.app.state.history_store.list_llm_models()
-    return JSONResponse(content={"models": models})
+    return JSONResponse(content={"models": models, "reasoning_efforts": list(REASONING_EFFORTS)})
 
 
 @router.post("/api/settings")
@@ -78,16 +80,16 @@ async def save_settings(request: Request, session_id: SessionId, settings_reques
     settings = settings_request.model_dump(exclude_unset=True)
     title = settings.pop("title", None)
     current = await store.get_settings(session_id)
-    if (
-        "model" in settings
-        and settings.get("model") != current.get("model")
-        and await store.has_messages(session_id)
-    ):
-        raise HTTPException(status_code=400, detail="Model is fixed once a question has been asked")
-    model_row = await store.get_llm_model(settings.get("model"))
-    if not model_row:
-        raise HTTPException(status_code=400, detail="Unsupported model")
-    settings["provider"] = model_row["provider"]
+    if "model" in settings:
+        if (
+            settings.get("model") != current.get("model")
+            and await store.has_messages(session_id)
+        ):
+            raise HTTPException(status_code=400, detail="Model is fixed once a question has been asked")
+        model_row = await store.get_llm_model(settings.get("model"))
+        if not model_row:
+            raise HTTPException(status_code=400, detail="Unsupported model")
+        settings["provider"] = model_row["provider"]
     await store.save_settings(session_id, settings)
     await store.set_session_title(session_id, title)
     return JSONResponse(content={"message": "Settings saved successfully", "session_id": session_id})
