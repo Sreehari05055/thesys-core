@@ -11,6 +11,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from app.core.init_db import DEFAULT_DB_PATH
+from app.schemas.schemas import DEFAULT_REASONING_EFFORT
 
 DEFAULT_TITLE = "New Chat"
 
@@ -77,6 +78,7 @@ class LocalHistoryStore():
         config = json.dumps({
             "provider": row["provider"],
             "model": row["model"],
+            "reasoning_effort": DEFAULT_REASONING_EFFORT,
             "offline": bool(offline),
         })
         self._conn.execute("INSERT INTO chats (id, config) VALUES (?, ?)", (session_id, config))
@@ -99,6 +101,8 @@ class LocalHistoryStore():
                 cfg = {}
             item["offline"] = bool(cfg.get("offline"))
             item["model"] = cfg.get("model") or ""
+            cfg.setdefault("reasoning_effort", DEFAULT_REASONING_EFFORT)
+            item["reasoning_effort"] = cfg["reasoning_effort"]
             out.append(item)
         return out
 
@@ -161,7 +165,9 @@ class LocalHistoryStore():
 
     def _get_settings(self, session_id: str) -> dict:
         row = self._conn.execute("SELECT config FROM chats WHERE id = ?", (session_id,)).fetchone()
-        return json.loads(row["config"])
+        cfg = json.loads(row["config"])
+        cfg.setdefault("reasoning_effort", DEFAULT_REASONING_EFFORT)
+        return cfg
 
     async def save_settings(self, session_id: str, settings: dict):
         await self._run(self._save_settings, session_id, settings)
