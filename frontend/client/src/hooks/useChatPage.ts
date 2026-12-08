@@ -69,6 +69,7 @@ export function useChatPage() {
   // ── Multi-chat state ──
   const [chats, setChats] = useState<Chat[]>(() => sortChatsByRecent(loadChats()));
   const [models, setModels] = useState<string[]>([]);
+  const [efforts, setEfforts] = useState<string[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(() => {
     const loaded = sortChatsByRecent(loadChats());
     const stored = loadActiveChatId();
@@ -376,6 +377,7 @@ export function useChatPage() {
                   typeof session.model === "string" && session.model
                     ? session.model
                     : existing?.model,
+                reasoningEffort: session.reasoning_effort,
               };
             })
             .filter((chat): chat is Chat => chat !== null);
@@ -416,7 +418,15 @@ export function useChatPage() {
               .map((row: { model?: string }) => row?.model)
               .filter((name: unknown): name is string => typeof name === "string" && name.length > 0)
           : [];
-        if (!cancelled) setModels(names);
+        const effortNames = Array.isArray(data?.reasoning_efforts)
+          ? data.reasoning_efforts.filter(
+              (name: unknown): name is string => typeof name === "string" && name.length > 0,
+            )
+          : [];
+        if (!cancelled) {
+          setModels(names);
+          setEfforts(effortNames);
+        }
       } catch {
         // dropdown stays empty until the list route is up
       }
@@ -451,6 +461,34 @@ export function useChatPage() {
       } catch (err) {
         toast({
           title: "Could not change model",
+          description: err instanceof Error ? err.message : "Try again.",
+          variant: "destructive",
+        });
+      }
+    },
+    [activeChat, toast],
+  );
+
+  const selectReasoningEffort = useCallback(
+    async (reasoningEffort: string) => {
+      if (!activeChat || activeChat.offline || activeChat.reasoningEffort === reasoningEffort) return;
+      try {
+        const res = await apiFetch(
+          API_URLS.saveSettings,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reasoning_effort: reasoningEffort }),
+          },
+          activeChat.sessionId,
+        );
+        if (!res.ok) throw new Error(await getApiErrorMessage(res));
+        setChats((prev) =>
+          prev.map((c) => (c.id === activeChat.id ? { ...c, reasoningEffort } : c)),
+        );
+      } catch (err) {
+        toast({
+          title: "Could not change reasoning effort",
           description: err instanceof Error ? err.message : "Try again.",
           variant: "destructive",
         });
@@ -509,6 +547,7 @@ export function useChatPage() {
       let sessionId: string;
       let sessionOffline = wantOffline;
       let sessionModel = "";
+      let sessionEffort = "";
       try {
         const res = await apiFetch(API_URLS.newConversation, {
           method: "POST",
@@ -522,6 +561,7 @@ export function useChatPage() {
         sessionId = id.trim();
         sessionOffline = data.offline === true || wantOffline;
         sessionModel = typeof data.model === "string" ? data.model : "";
+        sessionEffort = data.reasoning_effort;
       } catch (err) {
         console.error("[createNewChat] /api/conversations/new failed — falling back to local UUID:", err);
         sessionId = crypto.randomUUID();
@@ -536,6 +576,7 @@ export function useChatPage() {
         sessionId,
         offline: sessionOffline,
         model: sessionModel || undefined,
+        reasoningEffort: sessionEffort,
       };
 
       setChats((prev) => sortChatsByRecent([newChat, ...prev]));
@@ -1375,6 +1416,7 @@ export function useChatPage() {
         title: apiTitle,
         offline: sessionOffline,
         model: sessionModel,
+        reasoningEffort: sessionEffort,
       } = await fetchConversation(sessionId);
 
       setChats((prev) =>
@@ -1388,6 +1430,7 @@ export function useChatPage() {
             messages: updatedMessages,
             offline: sessionOffline,
             ...(sessionModel ? { model: sessionModel } : {}),
+            reasoningEffort: sessionEffort,
             ...(apiTitle ? { title: apiTitle } : {}),
           };
         }),
@@ -1576,7 +1619,9 @@ export function useChatPage() {
     creatingChat,
     openaiConfigured,
     modelOptions,
+    effortOptions: efforts,
     selectModel,
+    selectReasoningEffort,
     deleteChat,
     deletingChatId,
     switchChat,
