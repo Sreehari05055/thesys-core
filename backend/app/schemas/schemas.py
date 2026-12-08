@@ -1,6 +1,9 @@
 from typing import Optional
 from pydantic import BaseModel, Field
 
+DEFAULT_REASONING_EFFORT = "medium"
+REASONING_EFFORTS = ("high", DEFAULT_REASONING_EFFORT, "low")
+
 class ActiveDocument(BaseModel):
     """Pinned corpus file for the current chat message."""
     doc_id: str = Field(..., min_length=1, description="From GET /api/ingest/files.")
@@ -31,6 +34,7 @@ class ChatRequest(BaseModel):
 class SettingsRequest(BaseModel):
     title: Optional[str] = None
     model: Optional[str] = None
+    reasoning_effort: Optional[str] = None
 
 class CiteRequest(BaseModel):
     citation_inputs: list[str] = Field(
