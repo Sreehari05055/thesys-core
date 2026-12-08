@@ -5,7 +5,7 @@ from typing import AsyncGenerator, List, Dict, Any
 from app import logger
 from app.core.config import config
 from app.utils.bbox_utils import as_list, filter_highlight_bboxes
-from app.services.langchain_handler.langchain_service import get_llm
+from app.services.langchain_handler.langchain_service import apply_reasoning_effort, get_llm
 from app.services.langchain_handler.tool_definitions import CompareResearch, FetchResearch, get_tool_schemas
 from app.services.session_title_service import SessionTitleService
 from app.prompts import (
@@ -242,12 +242,15 @@ class ChatbotService:
                 provider=search_params.get("provider"),
                 model_name=search_params.get("model"),
             )
+            def _with_effort(runnable):
+                return apply_reasoning_effort(runnable, settings["reasoning_effort"])
+
             blocked_tools: set[str] = set()
             if research_mode:
                 blocked_tools.add("SearchResearch")
 
             turn_tools = self._tools_for_turn(research_mode, compare_mode, blocked_tools)
-            llm_with_tools = (
+            llm_with_tools = _with_effort(
                 llm.bind_tools(
                     turn_tools,
                     parallel_tool_calls=False,
@@ -313,7 +316,7 @@ class ChatbotService:
                         lc_messages[-1] = HumanMessage(content=augmented_content)
                         blocked_tools.add("SearchResearch")
                         turn_tools = self._tools_for_turn(research_mode, compare_mode, blocked_tools)
-                        llm_for_turn = (
+                        llm_for_turn = _with_effort(
                             llm.bind_tools(turn_tools, parallel_tool_calls=False)
                             if turn_tools
                             else llm
@@ -344,6 +347,11 @@ class ChatbotService:
 
                 if not accumulated_msg:
                     break
+                logger.info(
+                    "reasoning_effort user=%s response=%s",
+                    settings["reasoning_effort"],
+                    accumulated_msg.response_metadata,
+                )
                 final_content = self._sanitize_citations_stream(
                     accumulated_msg.text or "", allowed_source_ids
                 )
@@ -466,7 +474,7 @@ class ChatbotService:
                         papers=tool_papers,
                     )
                     if compare_mode:
-                        llm_for_turn = llm
+                        llm_for_turn = _with_effort(llm)
 
                 else:
                     if compare_mode:
