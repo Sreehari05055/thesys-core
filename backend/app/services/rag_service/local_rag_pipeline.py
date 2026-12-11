@@ -221,6 +221,7 @@ class LocalRAGPipeline(BaseRAGPipeline):
         text_by_id = dict(zip(data["ids"], data["documents"]))
         meta_by_id = dict(zip(data["ids"], data["metadatas"]))
         for r in rows:
+            r["child"] = r["content"]
             r["content"] = text_by_id[r["parent_id"]]
             r["bboxes"] = filter_highlight_bboxes(as_list(meta_by_id[r["parent_id"]]["bboxes"]))
 

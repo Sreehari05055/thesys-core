@@ -23,7 +23,8 @@ class Config:
     PARENT_CHUNK_SIZE = 512
     TOP_K = 30
     TOP_N = 8
-    COMPARE_TOP_N = 4
+    COMPARE_TOP_K = 50
+    COMPARE_TOP_N = 20
     COMPARE_MIN_CONF = 0.70
     MAX_PDF_PAGES = 150
 
