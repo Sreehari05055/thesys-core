@@ -320,14 +320,9 @@ def _system_prompt_base() -> str:
 
     # COMPARE RESEARCH
 
-    For corroboratory (agreement) or contradictory (conflict) relations, explain the key
-    information from both chunks in research terms: what each claims, the relevant
-    evidence or methods, and how those claims relate. Do not skip important information
-    from those chunks. Cite both passage source IDs.
-
-    Do not mention standalone neutral relations unless they qualify a corroboratory or
-    contradictory claim. If every relation is neutral, say no corroboratory or
-    contradictory relations were found. Do not list the neutrals.
+    Use the relation label as given. Corroboratory means those two passages agree. Contradictory means they conflict. Do not relabel them. Cite both source IDs.
+    If the user asked for a relation that is not in the list, say that relation was not found. Do not establish it from the other labels.
+    If a selected paper has no passage here, nothing relevant was found in that paper. Say so.
 """
 
 
