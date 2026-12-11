@@ -2,26 +2,24 @@
 from typesafe_sdk import AsyncTypeSafeClient, Choice
 from app.core.config import config
 
-async def classify_pairs(chunks_a: list[dict], chunks_b: list[dict], query: str) -> dict:
-    """One Choice per (a_i, b_j) pair. Returns {a{i}_b{j}: {choice, confidence, probabilities}}."""
+async def classify_pairs(chunks: list[dict], query: str) -> dict:
+    """One Choice per unordered child pair. Returns {c{i}_c{j}: {choice, confidence, probabilities}}."""
     if not (config.TYPESAFE_API_KEY or "").strip():
         raise RuntimeError("CompareResearch requires TYPESAFE_API_KEY")
     state = {"query": query}
-    for i, chunk in enumerate(chunks_a):
-        state[f"a_{i}"] = chunk["content"]
-    for j, chunk in enumerate(chunks_b):
-        state[f"b_{j}"] = chunk["content"]
+    for i, chunk in enumerate(chunks):
+        state[f"c_{i}"] = chunk["child"]
     questions = {
-        f"a{i}_b{j}": Choice(
-            instructions=f"How does `b_{j}` relate to `a_{i}` on the topic of `query`?",
+        f"c{i}_c{j}": Choice(
+            instructions=f"How does `c_{j}` relate to `c_{i}` on the topic of `query`?",
             criteria={
-                "corroboratory": f"`b_{j}` supports or agrees with `a_{i}` on the same claim",
-                "contradictory": f"`b_{j}` conflicts with `a_{i}` on the same claim",
-                "neutral": f"`b_{j}` neither supports nor conflicts with `a_{i}`",
+                "corroboratory": f"`c_{j}` supports or agrees with `c_{i}` on the same claim",
+                "contradictory": f"`c_{j}` conflicts with `c_{i}` on the same claim",
+                "neutral": f"`c_{j}` neither supports nor conflicts with `c_{i}`",
             },
         )
-        for i in range(len(chunks_a))
-        for j in range(len(chunks_b))
+        for i in range(len(chunks))
+        for j in range(i + 1, len(chunks))
     }
 
     async with AsyncTypeSafeClient(
