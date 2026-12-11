@@ -27,9 +27,7 @@ _EXCLUDE_EMBED = [
     "title",
     "reference_section",
     "parent_id",
-    "parent_text",
     "parent_pages",
-    "parent_reference_section",
 ]
 _EXCLUDE_LLM = ["bboxes", "pages", "file_type", "reference_section"]
 
@@ -272,29 +270,18 @@ class LocalRAGPipeline(BaseRAGPipeline):
         if where:
             get_kwargs["where"] = where
         data = self._collection(session_id).get(**get_kwargs)
-        records = list(zip(data["ids"], data["documents"], data["metadatas"]))
-        parent_boxes = {
-            nid: meta["bboxes"]
-            for nid, _, meta in records
-            if meta.get("role") == "parent"
-        }
         rows = []
-        seen_parents = set()
-        for nid, text, meta in records:
-            if meta.get("reference_section"):
+        for nid, text, meta in zip(data["ids"], data["documents"], data["metadatas"]):
+            if meta.get("role") != "parent" or meta.get("reference_section"):
                 continue
-            parent_id = meta.get("parent_id") or nid
-            if parent_id in seen_parents:
-                continue
-            seen_parents.add(parent_id)
             rows.append({
                 "chunk_id": nid,
-                "text": meta.get("parent_text") or text or "",
+                "text": text or "",
                 "doc_id": meta.get("doc_id") or "",
                 "filename": meta.get("filename") or "",
                 "title": meta.get("title") or "",
-                "pages": as_list(meta.get("parent_pages") or meta.get("pages")),
-                "bboxes": as_list(parent_boxes[parent_id]),
+                "pages": as_list(meta.get("pages")),
+                "bboxes": as_list(meta.get("bboxes")),
             })
         return rows
 
