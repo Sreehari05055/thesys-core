@@ -22,7 +22,7 @@ export function researchScopePlaceholder(
     return "Find open-access papers on the web — e.g. recent work on CRISPR delivery…";
   }
   if (options.compareMode) {
-    return "Compare these two papers on a claim or question…";
+    return "Compare papers on a claim or question…";
   }
   if (options.pendingCitations > 0) {
     return "Ask about the cited passage…";

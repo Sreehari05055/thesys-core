@@ -21,8 +21,8 @@ export function CompareModeToggle({ on, onToggle, disabled = false }: CompareMod
           : "border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
       data-testid="button-compare-mode"
-      aria-label={on ? "Compare mode on" : "Compare these two papers"}
-      title="Compare the two selected papers"
+      aria-label={on ? "Compare mode on" : "Compare papers"}
+      title="Compare papers on a claim"
     >
       Compare
     </button>

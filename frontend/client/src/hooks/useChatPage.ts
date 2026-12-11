@@ -177,7 +177,7 @@ export function useChatPage() {
     () => activeDocumentsFromIngested(ingestedFiles, selectedChatDocIds),
     [ingestedFiles, selectedChatDocIds],
   );
-  const canCompare = researchScope === "library" && selectedChatDocs.length === 2;
+  const canCompare = researchScope === "library";
   const compareMode = canCompare && Boolean(activeChatId && compareModeByChat[activeChatId]);
 
   // ── Sidebar ──
@@ -805,10 +805,7 @@ export function useChatPage() {
             sourceIds: effectiveSourceIds,
             activeDocuments: scopedActiveDocuments,
             retrievalScope: scope,
-            compareMode:
-              libraryTurn &&
-              scopedActiveDocuments.length === 2 &&
-              Boolean(compareModeByChat[activeChatId]),
+            compareMode: libraryTurn && Boolean(compareModeByChat[activeChatId]),
           }),
         },
         activeChat.sessionId,
@@ -1443,7 +1440,7 @@ export function useChatPage() {
             relations.flatMap((r) => [r.chunk_a.doc_id, r.chunk_b.doc_id].filter(Boolean) as string[]),
           ),
         ];
-        if (docIds.length === 2) setSelectedChatDocIds(docIds);
+        if (docIds.length > 0) setSelectedChatDocIds(docIds);
       }
       if (
         loadedMessages.some(
