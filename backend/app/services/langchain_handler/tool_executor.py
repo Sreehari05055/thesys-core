@@ -57,7 +57,7 @@ class ToolExecutor:
         return payload
 
     async def _execute_compare_research(self, args, ctx):
-        """Compare exactly two uploaded papers on one claim or question."""
+        """Compare the papers in scope on one claim or question."""
         session_id = ctx.get("session_id")
         search_params = dict(ctx.get("search_params") or {})
         return await self.rag_service.compare_research(

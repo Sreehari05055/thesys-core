@@ -23,8 +23,8 @@ class SearchResearch(BaseModel):
 
 class CompareResearch(BaseModel):
     """
-    Compare exactly two uploaded papers on one claim or question.
-    The two documents are already selected in the session; do not pass filenames.
+    Compare the uploaded papers in scope on one claim or question.
+    Documents are already selected in the session; do not pass filenames.
 
     Use for agreement, conflict, or "does A contradict B on X".
     Not for summarizing one paper or gathering evidence from both without relating them.
