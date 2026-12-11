@@ -347,11 +347,6 @@ class ChatbotService:
 
                 if not accumulated_msg:
                     break
-                logger.info(
-                    "reasoning_effort user=%s response=%s",
-                    settings["reasoning_effort"],
-                    accumulated_msg.response_metadata,
-                )
                 final_content = self._sanitize_citations_stream(
                     accumulated_msg.text or "", allowed_source_ids
                 )
@@ -434,8 +429,6 @@ class ChatbotService:
                                 allowed_source_ids.add(sid.lower())
                         tool_result_content = tool_result.get("context_text") or "No comparison results."
                         allowed_source_ids |= self._extract_source_ids_from_context(tool_result_content)
-                        if pending_sources:
-                            yield f"data: {json.dumps({'sources': pending_sources}, ensure_ascii=False)}\n\n"
                     elif isinstance(tool_result, dict) and tool_result.get("type") == "search_research" and "context_text" in tool_result:
                         sources = tool_result.get("sources", [])
 
@@ -478,7 +471,12 @@ class ChatbotService:
 
                 else:
                     if compare_mode:
-                        final_sources = pending_sources
+                        cited = {i.lower() for i in _CITE_BRACKET.findall(final_content)}
+                        final_sources = [
+                            rel for rel in pending_sources
+                            if rel["chunk_a"]["id"].lower() in cited or rel["chunk_b"]["id"].lower() in cited
+                        ]
+                        yield f"data: {json.dumps({'sources': final_sources}, ensure_ascii=False)}\n\n"
                     else:
                         cited = {i.lower() for i in _CITE_BRACKET.findall(final_content)}
                         have = {s["id"].lower() for s in self._section_sources(pending_sources, cited)}
