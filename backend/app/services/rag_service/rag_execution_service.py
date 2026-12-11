@@ -1,4 +1,3 @@
-import asyncio
 from app import logger
 from typing import Any, Dict, List
 from app.core.config import config
@@ -7,7 +6,7 @@ from app.services.jev_service import classify_pairs
 
 def _public_chunk(chunk: Dict[str, Any]) -> Dict[str, Any]:
     """Drop internal keys from a corpus chunk dict."""
-    return {k: v for k, v in chunk.items() if k != "parent_id"}
+    return {k: v for k, v in chunk.items() if k not in ("parent_id", "child")}
 
 
 class RAGExecutionService:
@@ -30,13 +29,6 @@ class RAGExecutionService:
             blocks.append("\n".join(lines))
         return "\n\n".join(blocks)
 
-    async def _chunks_for_doc(self, queries, user_query, session_id, search_params, doc_id):
-        params = dict(search_params)
-        params["doc_ids"] = [doc_id]
-        return await self.rag_pipeline._get_corpus_data(
-            queries, user_query, session_id, search_params=params, top_n=config.COMPARE_TOP_N
-        )
-
     async def search_corpus(self, queries: list[str], user_query: str, session_id: str, search_params=None):
         logger.info(f"Corpus search for session {session_id} using keywords: {queries}")
         context_list = await self.rag_pipeline._get_corpus_data(queries, user_query, session_id, search_params=search_params)
@@ -47,41 +39,24 @@ class RAGExecutionService:
             "sources": sources,
         }
     async def compare_research(self, queries: list[str], user_query: str, session_id: str, search_params=None):
-        """Retrieve COMPARE_TOP_N chunks per selected paper, classify pairs with Jev, keep confident relations."""
+        """Retrieve COMPARE_TOP_N child chunks, classify pairs with Jev, keep confident relations."""
         search_params = dict(search_params or {})
-        doc_ids = [d for d in (search_params.get("doc_ids") or []) if d]
-        if len(doc_ids) != 2:
-            return {
-                "type": "compare_research",
-                "context_text": "CompareResearch needs exactly two selected documents.",
-                "sources": [],
-            }
+        search_params["top_k"] = config.COMPARE_TOP_K
         queries = queries or [user_query]
-        chunks_a, chunks_b = await asyncio.gather(
-            self._chunks_for_doc(queries, user_query, session_id, search_params, doc_ids[0]),
-            self._chunks_for_doc(queries, user_query, session_id, search_params, doc_ids[1]),
+        chunks = await self.rag_pipeline._get_corpus_data(
+            queries, user_query, session_id, search_params=search_params, top_n=config.COMPARE_TOP_N
         )
-        if not chunks_a or not chunks_b:
-            return {
-                "type": "compare_research",
-                "context_text": "Not enough retrieved chunks in both papers to compare.",
-                "sources": [],
-            }
-
-        logger.info(
-            "CompareResearch session %s: %d vs %d chunks",
-            session_id, len(chunks_a), len(chunks_b),
-        )
-        labels = await classify_pairs(chunks_a, chunks_b, user_query)
+        logger.info("CompareResearch session %s: %d chunks", session_id, len(chunks))
+        labels = await classify_pairs(chunks, user_query) if len(chunks) > 1 else {}
 
         kept = []
         used = {}
         for qid, ans in labels.items():
-            if (ans.get("confidence") or 0) <= config.COMPARE_MIN_CONF:
+            if ans.get("choice") == "neutral" or (ans.get("confidence") or 0) <= config.COMPARE_MIN_CONF:
                 continue
             left, right = qid.split("_")
             i, j = int(left[1:]), int(right[1:])
-            a, b = chunks_a[i], chunks_b[j]
+            a, b = chunks[i], chunks[j]
             kept.append((a, b, ans))
             used[a["id"]] = a
             used[b["id"]] = b
@@ -95,10 +70,13 @@ class RAGExecutionService:
             }
             for a, b, ans in kept
         ]
-        unique = [_public_chunk(c) for c in used.values()]
         lines = []
-        if unique:
-            lines.append(self.format_context(unique))
+        blocks = [
+            f"Title: {c['title']} (Pages {', '.join(map(str, c['pages']))})\n[{c['id']}] {c['child']}"
+            for c in used.values()
+        ]
+        if blocks:
+            lines.append("\n\n".join(blocks))
         lines.append(f"Relations (confidence > {config.COMPARE_MIN_CONF}):")
         if not kept:
             lines.append("None.")
