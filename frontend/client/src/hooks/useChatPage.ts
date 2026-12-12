@@ -142,15 +142,15 @@ export function useChatPage() {
   }, [activeChatId, deletedSourceIdsByChat]);
   const sourcesIndexReady = activeChatId ? Boolean(sourcesIndexReadyByChat[activeChatId]) : false;
 
-  const offlineMode = Boolean(activeChat?.offline);
+  const reasoning = activeChat?.reasoning !== false;
   const offlineQueryTurns = useMemo(
-    () => (offlineMode ? collectOfflineQueryTurns(messages) : []),
-    [offlineMode, messages],
+    () => (reasoning ? [] : collectOfflineQueryTurns(messages)),
+    [reasoning, messages],
   );
 
-  // LLM-cited sources normally; offline shows sources for the selected query turn.
+  // LLM-cited sources when reasoning is on; otherwise the selected query turn.
   const panelSources = useMemo(() => {
-    if (!offlineMode) return collectCitedConversationSources(messages);
+    if (reasoning) return collectCitedConversationSources(messages);
     if (offlineQueryTurns.length === 0) return [];
     const idx =
       selectedOfflineQueryIndex != null &&
@@ -159,19 +159,19 @@ export function useChatPage() {
         ? selectedOfflineQueryIndex
         : offlineQueryTurns.length - 1;
     return offlineQueryTurns[idx]?.sources ?? [];
-  }, [offlineMode, messages, offlineQueryTurns, selectedOfflineQueryIndex]);
+  }, [reasoning, messages, offlineQueryTurns, selectedOfflineQueryIndex]);
   const compareRelations = useMemo(
-    () => (offlineMode ? [] : collectCompareRelations(messages)),
-    [offlineMode, messages],
+    () => (reasoning ? collectCompareRelations(messages) : []),
+    [reasoning, messages],
   );
   const { knownSourceIds, allSourcesById, globalSourceNumberById } = useMemo(() => {
-    if (offlineMode) {
+    if (!reasoning) {
       return buildConversationSourceIndex([
         { sender: "bot", text: "", sources: panelSources },
       ]);
     }
     return buildConversationSourceIndex(messages);
-  }, [offlineMode, messages, panelSources]);
+  }, [reasoning, messages, panelSources]);
 
   const selectedChatDocs = useMemo(
     () => activeDocumentsFromIngested(ingestedFiles, selectedChatDocIds),
@@ -205,7 +205,7 @@ export function useChatPage() {
   }, [activeChatId]);
 
   useEffect(() => {
-    if (!offlineMode) return;
+    if (reasoning) return;
     const len = offlineQueryTurns.length;
     if (len === 0) {
       setSelectedOfflineQueryIndex(null);
@@ -220,7 +220,7 @@ export function useChatPage() {
       );
     }
     offlineQueryCountRef.current = len;
-  }, [offlineMode, offlineQueryTurns]);
+  }, [reasoning, offlineQueryTurns]);
 
   // ── Refs ──
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -372,7 +372,10 @@ export function useChatPage() {
                 messages: existing?.messages ?? [],
                 lastAccessAt: apiLastAccess ?? existing?.lastAccessAt,
                 createdAt: apiCreatedAt ?? existing?.createdAt ?? Date.now(),
-                offline: session.offline === true || existing?.offline === true,
+                reasoning:
+                  typeof session.reasoning === "boolean"
+                    ? session.reasoning
+                    : existing?.reasoning !== false,
                 model:
                   typeof session.model === "string" && session.model
                     ? session.model
@@ -444,7 +447,7 @@ export function useChatPage() {
 
   const selectModel = useCallback(
     async (model: string) => {
-      if (!activeChat || activeChat.offline || !model || activeChat.model === model) return;
+      if (!activeChat || activeChat.reasoning === false || !model || activeChat.model === model) return;
       if (activeChat.messages.some((m) => m.sender === "user")) return;
       try {
         const res = await apiFetch(
@@ -471,7 +474,7 @@ export function useChatPage() {
 
   const selectReasoningEffort = useCallback(
     async (reasoningEffort: string) => {
-      if (!activeChat || activeChat.offline || activeChat.reasoningEffort === reasoningEffort) return;
+      if (!activeChat || activeChat.reasoning === false || activeChat.reasoningEffort === reasoningEffort) return;
       try {
         const res = await apiFetch(
           API_URLS.saveSettings,
@@ -540,31 +543,44 @@ export function useChatPage() {
   }, []);
 
   const createNewChat = useCallback(
-    async (offline: boolean) => {
+    async (reasoning: boolean) => {
       if (creatingChat) return;
+      if (reasoning && openaiConfigured === false) {
+        toast({
+          title: "OpenAI API key required",
+          description: "Set OPENAI_API_KEY to start a session with AI.",
+          variant: "destructive",
+        });
+        return;
+      }
       setCreatingChat(true);
-      const wantOffline = openaiConfigured === false ? true : offline;
       let sessionId: string;
-      let sessionOffline = wantOffline;
+      let sessionReasoning = reasoning;
       let sessionModel = "";
       let sessionEffort = "";
       try {
         const res = await apiFetch(API_URLS.newConversation, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ offline: wantOffline }),
+          body: JSON.stringify({ reasoning }),
         });
-        if (!res.ok) throw new Error(`Backend returned ${res.status}`);
+        if (!res.ok) throw new Error(await getApiErrorMessage(res, "The session could not be created."));
         const data = await res.json();
         const id = data.session_id ?? data.sessionId;
         if (typeof id !== "string" || !id.trim()) throw new Error("Invalid session_id");
         sessionId = id.trim();
-        sessionOffline = data.offline === true || wantOffline;
+        sessionReasoning = data.reasoning !== false;
         sessionModel = typeof data.model === "string" ? data.model : "";
         sessionEffort = data.reasoning_effort;
       } catch (err) {
-        console.error("[createNewChat] /api/conversations/new failed — falling back to local UUID:", err);
-        sessionId = crypto.randomUUID();
+        console.error("[createNewChat] /api/conversations/new failed:", err);
+        toast({
+          title: "Could not start session",
+          description: err instanceof Error ? err.message : "The session could not be created.",
+          variant: "destructive",
+        });
+        setCreatingChat(false);
+        return;
       }
 
       const newChat: Chat = {
@@ -574,7 +590,7 @@ export function useChatPage() {
         createdAt: Date.now(),
         lastAccessAt: Date.now(),
         sessionId,
-        offline: sessionOffline,
+        reasoning: sessionReasoning,
         model: sessionModel || undefined,
         reasoningEffort: sessionEffort,
       };
@@ -597,7 +613,7 @@ export function useChatPage() {
       setModeDialogOpen(false);
       setCreatingChat(false);
     },
-    [creatingChat, openaiConfigured],
+    [creatingChat, openaiConfigured, toast],
   );
 
 
@@ -1332,7 +1348,7 @@ export function useChatPage() {
   const handleSummarizeFile = async (file: IngestedFile) => {
     const sessionId = file.session_id?.trim() || activeSessionId;
     if (!sessionId) return;
-    if (activeChat?.offline) {
+    if (activeChat?.reasoning === false) {
       toast({
         title: "Cannot summarize",
         description: "Summaries need AI and are unavailable in Without AI sessions.",
@@ -1411,7 +1427,7 @@ export function useChatPage() {
       const {
         messages: loadedMessages,
         title: apiTitle,
-        offline: sessionOffline,
+        reasoning: sessionReasoning,
         model: sessionModel,
         reasoningEffort: sessionEffort,
       } = await fetchConversation(sessionId);
@@ -1425,7 +1441,7 @@ export function useChatPage() {
           return {
             ...c,
             messages: updatedMessages,
-            offline: sessionOffline,
+            reasoning: sessionReasoning,
             ...(sessionModel ? { model: sessionModel } : {}),
             reasoningEffort: sessionEffort,
             ...(apiTitle ? { title: apiTitle } : {}),
@@ -1557,7 +1573,7 @@ export function useChatPage() {
     setShowRightPanel,
     openRightPanel,
     selectSourceForPreview,
-    offlineMode,
+    reasoning,
     offlineQueryTurns,
     selectedOfflineQueryIndex,
     selectOfflineQuery,
@@ -1614,7 +1630,6 @@ export function useChatPage() {
     modeDialogOpen,
     setModeDialogOpen,
     creatingChat,
-    openaiConfigured,
     modelOptions,
     effortOptions: efforts,
     selectModel,

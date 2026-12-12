@@ -169,10 +169,10 @@ class LocalRAGPipeline(BaseRAGPipeline):
             return
         BaseRAGPipeline.session_indices[session_id] = self._fresh_index(session_id)
 
-    async def add_to_index(self, session_id: str, file_paths: List[str], offline: bool = False) -> dict:
+    async def add_to_index(self, session_id: str, file_paths: List[str], reasoning: bool = True) -> dict:
         """Index the files. Returns ``{filename: doi-or-arxiv-or-None}`` from the Docling text."""
         def _work():
-            docs = list(iter_documents(self._files_dir(session_id), file_paths, offline=offline))
+            docs = list(iter_documents(self._files_dir(session_id), file_paths, reasoning=reasoning))
             nodes = _pdf_docs_to_nodes(docs, session_id)
             index = self._fresh_index(session_id)
             index.insert_nodes(nodes)

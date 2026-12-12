@@ -129,7 +129,7 @@ export function mergeLoadedConversationMessages(
 export async function fetchConversation(sessionId: string): Promise<{
   messages: ChatMessage[];
   title: string | null;
-  offline: boolean;
+  reasoning: boolean;
   model: string;
   reasoningEffort: string;
 }> {
@@ -141,7 +141,7 @@ export async function fetchConversation(sessionId: string): Promise<{
   return {
     messages: normalizeLoadedMessages(extractConversationMessages(data)),
     title,
-    offline: data.offline === true,
+    reasoning: data.reasoning !== false,
     model: typeof data.model === "string" ? data.model : "",
     reasoningEffort: data.reasoning_effort,
   };

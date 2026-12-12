@@ -192,11 +192,11 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
     setUsePreciseSourceHighlight,
     compareMode,
     compareRelations,
-    offlineMode,
+    reasoning,
   } = model;
 
   const panelHidden = !showRightPanel;
-  const askDisabled = offlineMode;
+  const askDisabled = !reasoning;
   const viewingSummary = leftPanelMode === "summary";
   const showExternalPaper = activeExternalPaper != null && !viewingSummary;
   const sidebarSources = viewingSummary ? (documentSummary?.sources ?? []) : panelSources;

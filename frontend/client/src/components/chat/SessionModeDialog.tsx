@@ -1,21 +1,17 @@
 type SessionModeDialogProps = {
   open: boolean;
-  openaiConfigured: boolean | null;
   creating: boolean;
   onClose: () => void;
-  onChoose: (offline: boolean) => void;
+  onChoose: (reasoning: boolean) => void;
 };
 
 export function SessionModeDialog({
   open,
-  openaiConfigured,
   creating,
   onClose,
   onChoose,
 }: SessionModeDialogProps) {
   if (!open) return null;
-
-  const aiAvailable = openaiConfigured === true;
 
   return (
     <div
@@ -42,30 +38,25 @@ export function SessionModeDialog({
           id="session-mode-dialog-description"
           className="mt-2 text-[13px] text-muted-foreground leading-relaxed"
         >
-          {aiAvailable
-            ? "Chat with AI answers, or search papers and highlight matching passages without AI."
-            : "No OpenAI API key is set. You can still search papers and highlight passages."}
+          Chat with AI answers, or search papers and highlight matching passages without AI.
         </p>
         <div className="mt-5 flex flex-col gap-2">
           <button
             type="button"
-            disabled={creating || !aiAvailable}
-            onClick={() => onChoose(false)}
+            disabled={creating}
+            onClick={() => onChoose(true)}
             className="rounded-md border border-primary/25 bg-primary/8 px-4 py-2.5 text-left text-[13px] font-medium text-primary hover:bg-primary/14 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-session-mode-ai"
-            title={aiAvailable ? undefined : "Set OPENAI_API_KEY to use AI"}
           >
             <div className="font-semibold">With AI</div>
             <div className="mt-0.5 text-[12px] font-normal text-primary/80">
-              {aiAvailable
-                ? "Chat, summarize, and cite with the model."
-                : "Unavailable until an API key is set."}
+              Chat, summarize, and cite with the model.
             </div>
           </button>
           <button
             type="button"
             disabled={creating}
-            onClick={() => onChoose(true)}
+            onClick={() => onChoose(false)}
             className="rounded-md border border-border px-4 py-2.5 text-left text-[13px] font-medium text-foreground hover:bg-accent transition-colors disabled:opacity-50"
             data-testid="button-session-mode-offline"
           >

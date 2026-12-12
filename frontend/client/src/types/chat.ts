@@ -10,8 +10,8 @@ export type Chat = {
   /** When the session was last opened or used (ms). Drives sidebar order when set. */
   lastAccessAt?: number;
   sessionId: string;
-  /** Sticky session mode from backend chat config. */
-  offline?: boolean;
+  /** Model writes answers. False is highlights only. */
+  reasoning?: boolean;
   /** Chat model id from backend chat config. */
   model?: string;
   /** Reasoning effort from backend chat config. Defaults to medium. */
@@ -24,7 +24,7 @@ export type ConversationSummary = {
   title?: string;
   created_at?: string;
   last_access?: string;
-  offline?: boolean;
+  reasoning?: boolean;
   model?: string;
   reasoning_effort?: string;
   /** Legacy shapes */
@@ -38,7 +38,7 @@ export type ConversationSummary = {
 export type ConversationLoadResponse = {
   session_id?: string;
   title?: string;
-  offline?: boolean;
+  reasoning?: boolean;
   model?: string;
   reasoning_effort: string;
   messages?: unknown;

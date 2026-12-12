@@ -25,6 +25,12 @@ def doc_id_for_filename(filename: str) -> str:
     name = os.path.basename((filename or "").strip())
     return hashlib.md5(name.encode()).hexdigest() if name else ""
 
+def _reasoning_on(cfg: dict) -> bool:
+    """True when the model writes answers. Old sessions stored the inverse as ``offline``."""
+    if "reasoning" in cfg:
+        return bool(cfg["reasoning"])
+    return not bool(cfg.get("offline"))
+
 def _pack_content(message: dict) -> str:
     packed = {"text": message["content"]}
     if "active_documents" in message:
@@ -65,10 +71,10 @@ class LocalHistoryStore():
         os.makedirs(directory, exist_ok=True)
         return os.path.join(directory, os.path.basename(filename))
 
-    async def create_session(self, offline: bool = False) -> str:
-        return await self._run(self._create_session, offline)
+    async def create_session(self, reasoning: bool = True) -> str:
+        return await self._run(self._create_session, reasoning)
 
-    def _create_session(self, offline: bool = False) -> str:
+    def _create_session(self, reasoning: bool = True) -> str:
         session_id = str(uuid.uuid4())
         row = self._conn.execute(
             "SELECT provider, model FROM llm_models WHERE is_default = 1 AND is_active = 1"
@@ -79,7 +85,7 @@ class LocalHistoryStore():
             "provider": row["provider"],
             "model": row["model"],
             "reasoning_effort": DEFAULT_REASONING_EFFORT,
-            "offline": bool(offline),
+            "reasoning": bool(reasoning),
         })
         self._conn.execute("INSERT INTO chats (id, config) VALUES (?, ?)", (session_id, config))
         self._conn.commit()
@@ -99,7 +105,7 @@ class LocalHistoryStore():
                 cfg = json.loads(item.pop("config") or "{}")
             except Exception:
                 cfg = {}
-            item["offline"] = bool(cfg.get("offline"))
+            item["reasoning"] = _reasoning_on(cfg)
             item["model"] = cfg.get("model") or ""
             cfg.setdefault("reasoning_effort", DEFAULT_REASONING_EFFORT)
             item["reasoning_effort"] = cfg["reasoning_effort"]
@@ -166,6 +172,8 @@ class LocalHistoryStore():
     def _get_settings(self, session_id: str) -> dict:
         row = self._conn.execute("SELECT config FROM chats WHERE id = ?", (session_id,)).fetchone()
         cfg = json.loads(row["config"])
+        cfg["reasoning"] = _reasoning_on(cfg)
+        cfg.pop("offline", None)
         cfg.setdefault("reasoning_effort", DEFAULT_REASONING_EFFORT)
         return cfg
 
@@ -178,6 +186,7 @@ class LocalHistoryStore():
         )
         patch = dict(settings)
         patch.pop("offline", None)
+        patch.pop("reasoning", None)
         merged.update(patch)
         self._conn.execute(
             "UPDATE chats SET config = ?, updated_at = ? WHERE id = ?",

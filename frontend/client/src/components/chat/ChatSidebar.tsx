@@ -90,7 +90,6 @@ export function ChatSidebar({ model }: ChatSidebarProps) {
     modeDialogOpen,
     setModeDialogOpen,
     creatingChat,
-    openaiConfigured,
     chats,
     activeChatId,
     switchChat,
@@ -258,7 +257,7 @@ export function ChatSidebar({ model }: ChatSidebarProps) {
                     data-testid={`chat-item-${chat.id}`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                      {chat.offline ? (
+                      {chat.reasoning === false ? (
                         <span
                           className="shrink-0 text-muted-foreground/80"
                           title="Without AI"
@@ -333,11 +332,10 @@ export function ChatSidebar({ model }: ChatSidebarProps) {
 
       <SessionModeDialog
         open={modeDialogOpen}
-        openaiConfigured={openaiConfigured}
         creating={creatingChat}
         onClose={() => setModeDialogOpen(false)}
-        onChoose={(offline) => {
-          void createNewChat(offline);
+        onChoose={(reasoning) => {
+          void createNewChat(reasoning);
         }}
       />
 

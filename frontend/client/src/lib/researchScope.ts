@@ -12,10 +12,10 @@ export function researchScopePlaceholder(
     selectedDocCount: number;
     singleDocName?: string;
     compareMode?: boolean;
-    offline?: boolean;
+    reasoning?: boolean;
   },
 ): string {
-  if (options.offline) {
+  if (options.reasoning === false) {
     return "Find passages in your papers…";
   }
   if (scope === "discover") {

@@ -5,7 +5,7 @@ from app import logger
 
 _PARSERS = {".pdf": PDFExtractor()}
 
-def iter_documents(data_dir: str, file_paths: list = None, offline: bool = False):
+def iter_documents(data_dir: str, file_paths: list = None, reasoning: bool = True):
     """Parse files into indexer-ready dicts. ``file_paths`` limits the scan; ``None`` walks ``data_dir``."""
     paths = (
         file_paths
@@ -20,7 +20,7 @@ def iter_documents(data_dir: str, file_paths: list = None, offline: bool = False
             continue
 
         try:
-            raw_data = parser.extract(filepath, offline=offline)
+            raw_data = parser.extract(filepath, reasoning=reasoning)
             if not raw_data:
                 continue
 

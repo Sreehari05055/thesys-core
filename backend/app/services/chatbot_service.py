@@ -185,7 +185,7 @@ class ChatbotService:
                 "compare_mode": compare_mode,
             }
 
-            if settings.get("offline"):
+            if not settings.get("reasoning", True):
                 stored_msgs = await self.store.get_messages(session_id, include_sources=False)
                 is_first_user_message = not any(m.get("role") == "user" for m in stored_msgs)
                 if is_first_user_message:
@@ -193,7 +193,7 @@ class ChatbotService:
                         self.store,
                         session_id,
                         query,
-                        offline=True,
+                        reasoning=False,
                     )
                     if session_title:
                         yield f"data: {json.dumps({'session_title': session_title}, ensure_ascii=False)}\n\n"

@@ -9,7 +9,7 @@ from app.services.langchain_handler.langchain_service import get_llm
 
 
 class SessionTitleService:
-    """First-message title: query text when offline, LLM when online."""
+    """First-message title: query text without reasoning, LLM when reasoning is on."""
 
     async def generate_and_set_first_title(
         self,
@@ -19,14 +19,14 @@ class SessionTitleService:
         *,
         provider: Optional[str] = None,
         model_name: Optional[str] = None,
-        offline: bool = False,
+        reasoning: bool = True,
     ) -> Optional[str]:
         text = (first_message or "").strip()
-        if offline:
+        if not reasoning:
             title = re.sub(r"\s+", " ", text)[:80].strip()
             saved = await store.set_title_if_default(session_id, title)
             if saved:
-                logger.info("Set offline session title for %s: %s", session_id, saved)
+                logger.info("Set session title for %s: %s", session_id, saved)
             return saved
 
         provider = (provider or "").strip()

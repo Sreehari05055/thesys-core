@@ -479,7 +479,7 @@ export function buildSourceIndex(sources: Source[]) {
   return { knownSourceIds, allSourcesById, globalSourceNumberById };
 }
 
-/** One offline search: user query + sources on the following bot message. */
+/** One highlights-only search: user query + sources on the following bot message. */
 export type OfflineQueryTurn = {
   index: number;
   query: string;
@@ -503,7 +503,7 @@ export function collectOfflineQueryTurns(messages: ChatMessage[]): OfflineQueryT
   return turns;
 }
 
-/** Sources for the panel: LLM citations, or all attached sources when the bot reply is empty (offline). */
+/** Sources for the panel: LLM citations, or all attached sources when the bot reply is empty. */
 export function collectCitedConversationSources(messages: ChatMessage[]): Source[] {
   const allSources = messages.flatMap((m) => [
     ...(m.sources ?? []),

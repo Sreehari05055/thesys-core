@@ -95,7 +95,7 @@ def clean_for_embeddings(text: str) -> str:
     return cleaned.strip()
 
 @lru_cache(maxsize=2)
-def _build_converter(offline: bool = False) -> DocumentConverter:
+def _build_converter(reasoning: bool = True) -> DocumentConverter:
     accel = AcceleratorOptions(
         device=AcceleratorDevice.AUTO,
         num_threads=max(1, os.cpu_count() or 4),
@@ -109,7 +109,7 @@ def _build_converter(offline: bool = False) -> DocumentConverter:
         # docling-rs reads ocr_options.lang; its OCR models are English and Chinese.
         opts.ocr_options = type("OcrLang", (), {"lang": ["english"]})()
     opts.table_structure_options.mode = TableFormerMode.ACCURATE
-    if not offline:
+    if reasoning:
         opts.do_picture_description = True
         opts.enable_remote_services = True
         # docling-rs hardcodes temperature 0. gpt-6-luna only accepts 1; this overwrites it.
@@ -137,8 +137,8 @@ class PDFExtractor:
     """Extract PDF structure via Docling (reading order, tags, table markdown)."""
 
     @staticmethod
-    def _converter(offline: bool = False) -> DocumentConverter:
-        return _build_converter(offline)
+    def _converter(reasoning: bool = True) -> DocumentConverter:
+        return _build_converter(reasoning)
 
     @staticmethod
     def _caption_refs_to_skip(doc) -> set[str]:
@@ -284,7 +284,7 @@ class PDFExtractor:
             "page": page_no,
         }
 
-    def extract(self, filepath, offline: bool = False):
+    def extract(self, filepath, reasoning: bool = True):
         try:
             logger.info("Extracting PDF with Docling: %s", filepath)
             doc_title = os.path.basename(filepath)
@@ -294,7 +294,7 @@ class PDFExtractor:
             if max_pages > 0:
                 kwargs["page_range"] = (1, max_pages)
 
-            result = self._converter(offline).convert(filepath, **kwargs)
+            result = self._converter(reasoning).convert(filepath, **kwargs)
             doc = result.document
             skip_caption_refs = self._caption_refs_to_skip(doc)
 

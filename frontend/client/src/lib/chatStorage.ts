@@ -15,7 +15,14 @@ export function getCachedSessionMessages(sessionId: string): ChatMessage[] {
 export function loadChats(): Chat[] {
   try {
     const raw = localStorage.getItem(CHATS_STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as Chat[];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Array<Chat & { offline?: boolean }>;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((chat) => {
+      const reasoning = typeof chat.reasoning === "boolean" ? chat.reasoning : chat.offline !== true;
+      const { offline: _offline, ...rest } = chat;
+      return { ...rest, reasoning };
+    });
   } catch {
     // private mode or corrupt data
   }

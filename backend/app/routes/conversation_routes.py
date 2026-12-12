@@ -24,7 +24,7 @@ async def load_conversation(request: Request, session_id: SessionId):
     return JSONResponse(content={
         "session_id": session_id,
         "title": title,
-        "offline": bool(settings.get("offline")),
+        "reasoning": bool(settings.get("reasoning", True)),
         "model": settings.get("model") or "",
         "reasoning_effort": settings["reasoning_effort"],
         "messages": messages,
@@ -44,22 +44,22 @@ async def delete_conversation(request: Request, session_id: SessionId):
 
 @router.post("/api/conversations/new")
 async def new_conversation(request: Request):
-    """Create a session. Body may include ``offline``. No API key forces offline."""
-    offline = False
+    """Create a session. Body may include ``reasoning`` (default true)."""
+    reasoning = True
     try:
         body = await request.json()
-        if isinstance(body, dict):
-            offline = bool(body.get("offline"))
+        if isinstance(body, dict) and "reasoning" in body:
+            reasoning = bool(body.get("reasoning"))
     except Exception:
         pass
-    if not config.OPENAI_API_KEY:
-        offline = True
+    if reasoning and not (config.OPENAI_API_KEY or "").strip():
+        raise HTTPException(status_code=400, detail="OPENAI_API_KEY is not set.")
     store = request.app.state.history_store
-    session_id = await store.create_session(offline=offline)
+    session_id = await store.create_session(reasoning=reasoning)
     settings = await store.get_settings(session_id)
     return JSONResponse(content={
         "session_id": session_id,
-        "offline": offline,
+        "reasoning": reasoning,
         "model": settings.get("model") or "",
         "reasoning_effort": settings["reasoning_effort"],
         "message": "New conversation created",

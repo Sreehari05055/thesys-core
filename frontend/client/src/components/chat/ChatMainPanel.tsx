@@ -23,7 +23,7 @@ const PANEL_SPLIT = {
   closed: { chat: 100, intel: 0 },
   list: { chat: 62, intel: 38 },
   preview: { chat: 42, intel: 58 },
-  offlinePreview: { chat: 34, intel: 66 },
+  passagesPreview: { chat: 34, intel: 66 },
 } as const;
 
 export function ChatMainPanel({ model }: ChatMainPanelProps) {
@@ -85,7 +85,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
     canCompare,
     compareMode,
     setCompareMode,
-    offlineMode,
+    reasoning,
     offlineQueryTurns,
     selectedOfflineQueryIndex,
     selectOfflineQuery,
@@ -95,7 +95,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
   const libraryView = sidebarView === "library";
   const asked = messages.some((m) => m.sender === "user");
 
-  const discoverMode = !offlineMode && researchScope === "discover";
+  const discoverMode = reasoning && researchScope === "discover";
 
   useEffect(() => {
     const chatPanel = chatPanelRef.current;
@@ -105,14 +105,14 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
     const target = !showRightPanel
       ? PANEL_SPLIT.closed
       : showPDF
-        ? offlineMode
-          ? PANEL_SPLIT.offlinePreview
-          : PANEL_SPLIT.preview
+        ? reasoning
+          ? PANEL_SPLIT.preview
+          : PANEL_SPLIT.passagesPreview
         : PANEL_SPLIT.list;
 
     chatPanel.resize(target.chat);
     intelPanel.resize(target.intel);
-  }, [showRightPanel, showPDF, activeChatId, offlineMode]);
+  }, [showRightPanel, showPDF, activeChatId, reasoning]);
 
   return (
     <main className="flex-1 h-full overflow-hidden bg-background" aria-label="Research workspace">
@@ -226,7 +226,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                           </button>
                         </div>
                       </div>
-                    ) : offlineMode ? (
+                    ) : !reasoning ? (
                       <OfflineQueryHistory
                         turns={offlineQueryTurns}
                         selectedIndex={selectedOfflineQueryIndex}
@@ -293,7 +293,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                         selectedDocCount: selectedChatDocs.length,
                         singleDocName: selectedChatDocs[0]?.filename,
                         compareMode,
-                        offline: offlineMode,
+                        reasoning,
                       })}
                       lead={
                         !discoverMode ? (
@@ -312,13 +312,13 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                             onCite={handleCite}
                             onDelete={handleDeleteIngestedFile}
                             deletingFilename={deletingFile}
-                            summarizeDisabled={offlineMode}
+                            summarizeDisabled={!reasoning}
                             triggerClassName="h-8 w-8 rounded-md border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:bg-muted hover:text-foreground"
                           />
                         ) : undefined
                       }
                       insetEnd={
-                        !offlineMode && activeChat?.model && activeChat.reasoningEffort && modelOptions.length > 0 ? (
+                        reasoning && activeChat?.model && activeChat.reasoningEffort && modelOptions.length > 0 ? (
                           <ModelPicker
                             models={modelOptions}
                             efforts={effortOptions}
@@ -332,7 +332,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                         ) : undefined
                       }
                       insetFooter={
-                        offlineMode ? (
+                        !reasoning ? (
                           <span className="text-[11px] font-medium text-muted-foreground">
                             Without AI · highlights only
                           </span>

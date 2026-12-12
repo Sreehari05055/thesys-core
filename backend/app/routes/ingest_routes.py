@@ -82,7 +82,7 @@ async def ingest_files(
     ctype = (request.headers.get("content-type") or "").split(";", 1)[0].lower()
     prepared = []
     session_settings = await history_store.get_settings(session_id)
-    offline = bool(session_settings.get("offline"))
+    reasoning = bool(session_settings.get("reasoning", True))
 
     if ctype == "application/json":
         payload = await request.json()
@@ -165,7 +165,7 @@ async def ingest_files(
 
     saved_paths = list(dict.fromkeys(saved_paths))
     identifiers = await request.app.state.rag_service.rag_pipeline.add_to_index(
-        session_id, saved_paths, offline=offline
+        session_id, saved_paths, reasoning=reasoning
     )
     for item in to_ingest:
         if not item["filename"].lower().endswith(".pdf"):
