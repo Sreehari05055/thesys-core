@@ -30,6 +30,7 @@ class Config:
 
     USE_GPU_ACCELERATION = should_use_acceleration()
     MAX_CONVERSATION_TURNS = 10
+    MAX_TOOL_CALLS = 2
     HTTP_TIMEOUT = float(os.getenv("HTTP_TIMEOUT", 30.0))  # seconds
     DO_OCR = os.getenv("DO_OCR", "false").strip().lower() == "true"
 
