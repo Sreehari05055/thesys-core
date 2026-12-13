@@ -260,8 +260,8 @@ export function ChatSidebar({ model }: ChatSidebarProps) {
                       {chat.reasoning === false ? (
                         <span
                           className="shrink-0 text-muted-foreground/80"
-                          title="Without AI"
-                          aria-label="Without AI"
+                          title="Non-reasoning"
+                          aria-label="Non-reasoning"
                           data-testid={`icon-offline-session-${chat.id}`}
                         >
                           <WithoutAiSessionIcon />

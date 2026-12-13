@@ -89,6 +89,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
     offlineQueryTurns,
     selectedOfflineQueryIndex,
     selectOfflineQuery,
+    selectOfflineSource,
     sidebarView,
   } = model;
 
@@ -232,6 +233,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                         selectedIndex={selectedOfflineQueryIndex}
                         loading={loading}
                         onSelect={selectOfflineQuery}
+                        onSelectSource={selectOfflineSource}
                       />
                     ) : messages.length === 0 ? (
                       <div className="flex h-full min-h-[60vh] items-center justify-center" data-testid="state-chat-empty">
@@ -333,9 +335,18 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                       }
                       insetFooter={
                         !reasoning ? (
-                          <span className="text-[11px] font-medium text-muted-foreground">
-                            Without AI · highlights only
-                          </span>
+                          <>
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Non-reasoning · highlights only
+                            </span>
+                            {canCompare ? (
+                              <CompareModeToggle
+                                on={compareMode}
+                                onToggle={setCompareMode}
+                                disabled={loading}
+                              />
+                            ) : null}
+                          </>
                         ) : (
                           <>
                             <ResearchScopePicker

@@ -38,7 +38,7 @@ export function SessionModeDialog({
           id="session-mode-dialog-description"
           className="mt-2 text-[13px] text-muted-foreground leading-relaxed"
         >
-          Chat with AI answers, or search papers and highlight matching passages without AI.
+          Reasoning writes an answer. Non-reasoning highlights matching passages without a written answer.
         </p>
         <div className="mt-5 flex flex-col gap-2">
           <button
@@ -48,7 +48,7 @@ export function SessionModeDialog({
             className="rounded-md border border-primary/25 bg-primary/8 px-4 py-2.5 text-left text-[13px] font-medium text-primary hover:bg-primary/14 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-session-mode-ai"
           >
-            <div className="font-semibold">With AI</div>
+            <div className="font-semibold">Reasoning</div>
             <div className="mt-0.5 text-[12px] font-normal text-primary/80">
               Chat, summarize, and cite with the model.
             </div>
@@ -60,9 +60,9 @@ export function SessionModeDialog({
             className="rounded-md border border-border px-4 py-2.5 text-left text-[13px] font-medium text-foreground hover:bg-accent transition-colors disabled:opacity-50"
             data-testid="button-session-mode-offline"
           >
-            <div className="font-semibold">Without AI</div>
+            <div className="font-semibold">Non-reasoning</div>
             <div className="mt-0.5 text-[12px] font-normal text-muted-foreground">
-              Locate and highlight passages. No model answers.
+              Locate and highlight passages. No written answer.
             </div>
           </button>
           <button

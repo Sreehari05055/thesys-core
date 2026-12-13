@@ -81,7 +81,7 @@ function CompareRelationCard({
         <button
           type="button"
           disabled={askDisabled}
-          title={askDisabled ? "Ask needs AI — unavailable in Without AI sessions" : "Ask about this pair"}
+          title={askDisabled ? "Ask needs a written answer — unavailable in Non-reasoning sessions" : "Ask about this pair"}
           onClick={() => onAskPair(relation)}
           className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-md bg-primary/12 hover:bg-primary/22 text-primary text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary/12"
         >
@@ -376,7 +376,7 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
                                       disabled={askDisabled}
                                       title={
                                         askDisabled
-                                          ? "Ask needs AI — unavailable in Without AI sessions"
+                                          ? "Ask needs a written answer — unavailable in Non-reasoning sessions"
                                           : "Ask about this source"
                                       }
                                       onClick={(e) => { e.stopPropagation(); attachSourceForChat(src); }}
@@ -446,7 +446,7 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
                           disabled={askDisabled}
                           title={
                             askDisabled
-                              ? "Ask needs AI — unavailable in Without AI sessions"
+                              ? "Ask needs a written answer — unavailable in Non-reasoning sessions"
                               : undefined
                           }
                           onClick={() => {

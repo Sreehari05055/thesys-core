@@ -326,7 +326,7 @@ export function ChatSourcesPopover({
               className="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
               title={
                 summarizeDisabled
-                  ? "Summaries need AI — unavailable in Without AI sessions"
+                  ? "Summaries need a written answer — unavailable in Non-reasoning sessions"
                   : canUseSoleSelectedFile
                     ? "Generate a full summary (uses usage quota)"
                     : selectedCount > 1
