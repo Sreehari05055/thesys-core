@@ -69,14 +69,14 @@ export function ModelPicker({
           type="button"
           disabled={disabled}
           className={cn(
-            "inline-flex max-w-[14rem] shrink-0 items-center gap-1 rounded-md border border-border bg-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors",
+            "inline-flex max-w-[9rem] min-w-0 items-center gap-1 rounded-md border border-border bg-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors",
             "hover:bg-accent hover:text-foreground",
             "disabled:cursor-not-allowed disabled:opacity-50",
           )}
           data-testid="button-chat-model-trigger"
           aria-label={`Chat model: ${selected}, reasoning effort: ${effortLabel(selectedEffort)}`}
         >
-          <span className="truncate">
+          <span className="min-w-0 truncate">
             {selected}
             <span className="px-1 opacity-40">·</span>
             {effortLabel(selectedEffort)}

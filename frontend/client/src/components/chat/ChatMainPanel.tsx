@@ -207,10 +207,10 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
               <div className="flex min-h-0 flex-1 flex-col">
                 <div
                   ref={chatWindowRef}
-                  className="flex-1 overflow-y-auto rag-scrollbar"
+                  className="min-h-0 flex-1 overflow-y-auto rag-scrollbar"
                   data-testid="panel-chat-messages"
                 >
-                  <div className="mx-auto w-full max-w-2xl px-6 py-8">
+                  <div className={`mx-auto w-full max-w-2xl px-6 ${reasoning ? "py-8" : "py-3"}`}>
                     {!activeChat ? (
                       <div className="flex h-full min-h-[60vh] items-center justify-center" data-testid="state-no-chat">
                         <div className="max-w-sm text-center">
@@ -336,7 +336,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                       insetFooter={
                         !reasoning ? (
                           <>
-                            <span className="text-[11px] font-medium text-muted-foreground">
+                            <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">
                               Non-reasoning · highlights only
                             </span>
                             {canCompare ? (

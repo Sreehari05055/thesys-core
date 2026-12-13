@@ -66,9 +66,9 @@ export function ChatComposer({
             className="rag-chat-input min-h-[56px] max-h-40 min-w-0 w-full resize-none border-0 bg-transparent px-0.5 py-0.5 text-[14px] leading-6 text-foreground shadow-none outline-none placeholder:text-muted-foreground/60 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-60"
             data-testid={testIdInput}
           />
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">{insetFooter}</div>
-            <div className="flex shrink-0 items-center gap-1.5">
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{insetFooter}</div>
+            <div className="flex min-w-0 items-center gap-1.5">
               {insetEnd}
               <button
                 type="button"

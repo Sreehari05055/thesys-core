@@ -34,7 +34,7 @@ export function OfflineQueryHistory({
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-6 py-6" data-testid="list-offline-queries">
+    <div className="w-full" data-testid="list-offline-queries">
       <div className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/75">
         Queries
       </div>
@@ -44,16 +44,18 @@ export function OfflineQueryHistory({
           const open = openIndex === turn.index;
           return (
             <li key={turn.index} className={open ? "mb-4" : undefined}>
-              <div className="flex items-start gap-0.5">
+              <div
+                className={cn(
+                  "flex items-stretch rounded-lg border transition-colors",
+                  active
+                    ? "border-primary/30 bg-primary/8 text-foreground"
+                    : "border-transparent text-foreground/75 hover:bg-accent/60 hover:text-foreground",
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => onSelect(turn.index)}
-                  className={cn(
-                    "min-w-0 flex-1 rounded-lg border px-3 py-2.5 text-left text-[13px] leading-snug line-clamp-2 transition-colors",
-                    active
-                      ? "border-primary/30 bg-primary/8 text-foreground"
-                      : "border-transparent bg-transparent text-foreground/75 hover:bg-accent/60 hover:text-foreground",
-                  )}
+                  className="min-w-0 flex-1 px-3 py-2.5 text-left text-[13px] leading-snug break-words"
                   data-testid={`offline-query-${turn.index}`}
                 >
                   {turn.query}
@@ -62,7 +64,7 @@ export function OfflineQueryHistory({
                   <button
                     type="button"
                     onClick={() => setOpenIndex(open ? null : turn.index)}
-                    className="mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    className="flex w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
                     aria-expanded={open}
                     aria-label={turn.sources.length > 0 ? "Sources" : "Result"}
                     data-testid={`offline-query-${turn.index}-sources`}
