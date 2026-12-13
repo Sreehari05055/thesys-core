@@ -109,6 +109,94 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
         return text, ""
     return text[: m.start()], m.group(0)
 
+
+class ChatbotService:
+    def __init__(self, system_prompt: str, store, rag_service=None,scholar_service=None):
+        from app.services.langchain_handler.tool_executor import ToolExecutor
+        self.system_prompt = system_prompt
+        self.store = store
+        self.rag_service = rag_service
+        self.scholar_service = scholar_service
+
+        self.tool_executor = ToolExecutor(
+            rag_service=rag_service,
+            scholar_service=scholar_service,
+        )
+        self.tools = get_tool_schemas()
+
+    async def _non_reasoning_response(self, session_id: str, query: str, search_params: dict) -> AsyncGenerator[str, None]:
+        compare_mode = search_params["compare_mode"]
+        llm = apply_reasoning_effort(
+            get_llm(provider=search_params["provider"], model_name=search_params["model"]),
+            "none",
+        )
+        first = CompareResearch if compare_mode else SearchResearch
+        stored_msgs = await self.store.get_messages(session_id, include_sources=False)
+        active_documents = search_params["active_documents"]
+        previous_active_documents = _last_user_active_documents(stored_msgs)
+        user_msg: Dict[str, Any] = {"role": "user", "content": query}
+        if active_documents:
+            user_msg["active_documents"] = active_documents
+        await self.store.add_message(session_id, user_msg)
+        stored_msgs.append(user_msg)
+        messages = _convert_to_langchain_messages(
+            _last_n_turns(stored_msgs, config.MAX_CONVERSATION_TURNS)
+        )
+        if active_documents:
+            messages[-1] = HumanMessage(content=_augment_query_with_active_scope(
+                query, active_documents, previous_active_documents
+            ))
+        runnable = llm.bind_tools([first], parallel_tool_calls=False, tool_choice=first.__name__)
+        pending = []
+        searches = 0
+        while True:
+            msg = await runnable.ainvoke(messages)
+            tc = msg.tool_calls[0]
+            name = tc["name"]
+            args = tc["args"]
+            if name == "AcceptSources":
+                ids = {i.lower() for i in args["ids"]}
+                if compare_mode:
+                    sources = [
+                        rel for rel in pending
+                        if rel["chunk_a"]["id"].lower() in ids and rel["chunk_b"]["id"].lower() in ids
+                    ]
+                else:
+                    sources = _cited_sources(pending, ids)
+                notice = "" if sources else "No results found."
+                if notice:
+                    yield f"data: {json.dumps({'content': notice}, ensure_ascii=False)}\n\n"
+                yield f"data: {json.dumps({'sources': sources}, ensure_ascii=False)}\n\n"
+                await self.store.add_message(session_id, {"role": "assistant", "content": notice}, sources=sources)
+                return
+            result = await self.tool_executor.execute(
+                name, json.dumps(args), session_id=session_id, store=self.store, search_params=search_params,
+            )
+            if result["type"] == "compare_research":
+                pending.extend(result["sources"])
+            else:
+                for hit in result["hits"]:
+                    pending.extend(hit["sources"])
+            messages.append(msg)
+            messages.append(ToolMessage(tool_call_id=tc["id"], content=result["context_text"], name=name))
+            searches += 1
+            call_limit = config.MAX_COMPARE_CALLS if compare_mode else config.MAX_SEARCH_CALLS
+            if searches >= call_limit:
+                runnable = llm.bind_tools(
+                    [AcceptSources], parallel_tool_calls=False, tool_choice=AcceptSources.__name__,
+                )
+            else:
+                runnable = llm.bind_tools(
+                    [first, AcceptSources], parallel_tool_calls=False, tool_choice="required",
+                )
+
+    def _tools_for_turn(self, research_mode: bool, compare_mode: bool, blocked_tools: set[str]) -> list:
+        if compare_mode:
+            return [CompareResearch]
+        if research_mode:
+            return [FetchResearch]
+        return [t for t in self.tools if t.__name__ not in blocked_tools]
+
     async def _generate_response(self, session_id: str, query: str, settings: Dict[str, Any]) -> AsyncGenerator[str, None]:
         try:
             research_mode = settings.get("research_mode")
@@ -123,58 +211,21 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
                 "compare_mode": compare_mode,
             }
 
-            if not settings.get("reasoning", True):
-                stored_msgs = await self.store.get_messages(session_id, include_sources=False)
-                is_first_user_message = not any(m.get("role") == "user" for m in stored_msgs)
-                if is_first_user_message:
-                    session_title = await self.title_service.generate_and_set_first_title(
-                        self.store,
-                        session_id,
-                        query,
-                        reasoning=False,
-                    )
-                    if session_title:
-                        yield f"data: {json.dumps({'session_title': session_title}, ensure_ascii=False)}\n\n"
-
-                user_msg: Dict[str, Any] = {"role": "user", "content": query}
-                active_documents = settings.get("active_documents") or []
-                if active_documents:
-                    user_msg["active_documents"] = active_documents
-                await self.store.add_message(session_id, user_msg)
-                result = await self.rag_service.search_corpus(
-                    queries=[query],
-                    user_query=query,
-                    session_id=session_id,
-                    search_params=search_params,
-                )
-                sources = [self._hit_source(c) for c in (result.get("sources") or [])]
-                if sources:
-                    yield f"data: {json.dumps({'sources': sources}, ensure_ascii=False)}\n\n"
-                await self.store.add_message(
-                    session_id,
-                    {"role": "assistant", "content": ""},
-                    sources=sources or None,
-                )
+            reasoning = bool(settings.get("reasoning", True))
+            if not reasoning and not research_mode:
+                async for chunk in self._non_reasoning_response(session_id, query, search_params):
+                    yield chunk
                 return
 
             pending_sources = []
             seen_source_ids = set()
+            to_save: list[tuple[dict, dict]] = []
             stored_msgs = await self.store.get_messages(session_id, include_sources=False)
-            is_first_user_message = not any(m.get("role") == "user" for m in stored_msgs)
 
-            title_task = (
-                asyncio.create_task(
-                    self.title_service.generate_and_set_first_title(
-                        self.store,
-                        session_id,
-                        query,
-                        provider=search_params.get("provider"),
-                        model_name=search_params.get("model"),
-                    )
-                )
-                if is_first_user_message
-                else None
-            )
+            async def save_turn() -> None:
+                for message, extra in to_save:
+                    await self.store.add_message(session_id, message, **extra)
+                to_save.clear()
 
             llm = get_llm(
                 provider=search_params.get("provider"),
@@ -189,17 +240,13 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
 
             turn_tools = self._tools_for_turn(research_mode, compare_mode, blocked_tools)
             llm_with_tools = _with_effort(
-                llm.bind_tools(
-                    turn_tools,
-                    parallel_tool_calls=False,
-                    **({"tool_choice": "CompareResearch"} if compare_mode else {}),
-                )
+                llm.bind_tools(turn_tools, parallel_tool_calls=False)
                 if turn_tools
                 else llm
             )
 
             active_documents = search_params.get("active_documents") or []
-            previous_active_documents = self._last_user_active_documents(stored_msgs)
+            previous_active_documents = _last_user_active_documents(stored_msgs)
 
             user_msg: Dict[str, Any] = {"role": "user", "content": query}
             if active_documents:
@@ -212,57 +259,53 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
                 if research_mode
                 else self.system_prompt
             )
-            history = self._last_n_turns(stored_msgs, config.MAX_CONVERSATION_TURNS)
-            lc_messages = [SystemMessage(content=system_prompt)] + self._convert_to_langchain_messages(history)
+            history = _last_n_turns(stored_msgs, config.MAX_CONVERSATION_TURNS)
+            lc_messages = [SystemMessage(content=system_prompt)] + _convert_to_langchain_messages(history)
             if active_documents:
-                augmented_query = self._augment_query_with_active_scope(
+                augmented_query = _augment_query_with_active_scope(
                     query, active_documents, previous_active_documents
                 )
                 lc_messages[-1] = HumanMessage(content=augmented_query)
                 logger.info(
                     "Active document scope for session %s: %s",
                     session_id,
-                    self._filenames_from_active_documents(active_documents),
+                    _filenames_from_active_documents(active_documents),
                 )
 
             source_ids = search_params.get("source_ids") or []
             llm_for_turn = llm_with_tools
-            allowed_source_ids = self._extract_source_ids_from_context(
+            allowed_source_ids = _extract_source_ids_from_context(
                 "\n".join(m.get("content") or "" for m in history if m.get("role") in ("assistant", "tool"))
             )
-            if source_ids and not compare_mode:
+            if source_ids and not compare_mode and reasoning:
                 allowed_source_ids |= {str(s).lower() for s in source_ids if s}
-                try:
-                    prefetch_result = await self.rag_service.search_corpus(
-                        queries=[query],
-                        user_query=query,
-                        session_id=session_id,
-                        search_params=search_params,
+                prefetch_result = await self.rag_service.search_corpus(
+                    queries=[query],
+                    user_query=query,
+                    session_id=session_id,
+                    search_params=search_params,
+                )
+                if prefetch_result["context_text"]:
+                    pinned_sources = prefetch_result["sources"]
+                    pending_sources.extend(pinned_sources)
+                    for src in pinned_sources:
+                        seen_source_ids.add(src["id"])
+                    augmented_content = (
+                        f"{lc_messages[-1].content}\n\n"
+                        f"[Relevant document sections]\n{prefetch_result['context_text']}"
                     )
-                    if prefetch_result.get("context_text"):
-                        pinned_sources = prefetch_result.get("sources", [])
-                        pending_sources.extend(pinned_sources)
-                        for src in pinned_sources:
-                            for section in src["sections"]:
-                                seen_source_ids.add(section["id"])
-                        base = lc_messages[-1].content if lc_messages else query
-                        augmented_content = (
-                            f"{base}\n\n"
-                            f"[Relevant document sections]\n{prefetch_result['context_text']}"
-                        )
-                        allowed_source_ids |= self._extract_source_ids_from_context(prefetch_result.get("context_text") or "")
-                        lc_messages[-1] = HumanMessage(content=augmented_content)
-                        blocked_tools.add("SearchResearch")
-                        turn_tools = self._tools_for_turn(research_mode, compare_mode, blocked_tools)
-                        llm_for_turn = _with_effort(
-                            llm.bind_tools(turn_tools, parallel_tool_calls=False)
-                            if turn_tools
-                            else llm
-                        )
-                        logger.info(f"Augmented HumanMessage with {len(pinned_sources)} pinned chunks for session {session_id}.")
-                except Exception as e:
-                    logger.warning(f"Failed to pre-fetch source_ids context: {e}")
+                    allowed_source_ids |= _extract_source_ids_from_context(prefetch_result["context_text"])
+                    lc_messages[-1] = HumanMessage(content=augmented_content)
+                    blocked_tools.add("SearchResearch")
+                    turn_tools = self._tools_for_turn(research_mode, compare_mode, blocked_tools)
+                    llm_for_turn = _with_effort(
+                        llm.bind_tools(turn_tools, parallel_tool_calls=False)
+                        if turn_tools
+                        else llm
+                    )
+                    logger.info(f"Augmented HumanMessage with {len(pinned_sources)} pinned chunks for session {session_id}.")
 
+            tool_calls_done = 0
             while True:
                 accumulated_msg = None
                 cite_buf = ""
@@ -295,7 +338,7 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
                 if accumulated_msg.tool_calls:
                     tc = accumulated_msg.tool_calls[0]
                     tool_name = tc["name"]
-                    tool_args = tc.get("args", {})
+                    tool_args = tc["args"]
                     tool_id = tc["id"]
                     tool_calls_data_to_store = [{
                         "id": tool_id,
@@ -308,37 +351,21 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
 
                     lc_messages.append(accumulated_msg)
 
-                    if final_content or tool_calls_data_to_store:
-                        ai_msg_dict_to_store = ai_msg_dict.copy()
-                        if tool_calls_data_to_store:
-                            ai_msg_dict_to_store["tool_calls"] = tool_calls_data_to_store
-                        await self.store.add_message(session_id, ai_msg_dict_to_store)
+                    ai_msg_dict_to_store = ai_msg_dict.copy()
+                    ai_msg_dict_to_store["tool_calls"] = tool_calls_data_to_store
 
                     logger.info(f"Invoking tool: {tool_name}")
-                    try:
-                        tool_result = await self.tool_executor.execute(
-                            tool_name,
-                            json.dumps(tool_args),
-                            session_id=session_id,
-                            store=self.store,
-                            search_params=search_params,
-                        )
-                    except Exception as e:
-                        tool_result = e
-
-                    if compare_mode and isinstance(tool_result, Exception):
-                        err = "Compare is unavailable."
-                        await self.store.add_message(
-                            session_id, {"role": "assistant", "content": err},
-                        )
-                        yield f"data: {json.dumps({'content': err}, ensure_ascii=False)}\n\n"
-                        break
+                    tool_result = await self.tool_executor.execute(
+                        tool_name,
+                        json.dumps(tool_args),
+                        session_id=session_id,
+                        store=self.store,
+                        search_params=search_params,
+                    )
 
                     tool_result_content = ""
                     tool_papers = None
-                    if isinstance(tool_result, Exception):
-                        tool_result_content = f"Error executing tool {tool_name}: {str(tool_result)}"
-                    elif tool_name == "FetchResearch" and isinstance(tool_result, dict):
+                    if tool_name == "FetchResearch":
                         if tool_result.get("error"):
                             tool_result_content = tool_result["error"]
                         else:
@@ -350,60 +377,55 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
                                 tool_result.get("context_text")
                                 or "No matching papers found."
                             )
-                    elif isinstance(tool_result, dict) and tool_result.get("type") == "compare_research":
-                        for src in tool_result.get("sources", []):
-                            a = self._hit_source(src["chunk_a"])
-                            b = self._hit_source(src["chunk_b"])
-                            pending_sources.append({
-                                "choice": src["choice"],
-                                "confidence": src["confidence"],
-                                "chunk_a": a,
-                                "chunk_b": b,
-                            })
-                            for sid in (a["id"], b["id"]):
+                    elif tool_result["type"] == "compare_research":
+                        for src in tool_result["sources"]:
+                            pending_sources.append(src)
+                            for sid in (src["chunk_a"]["id"], src["chunk_b"]["id"]):
                                 seen_source_ids.add(sid)
                                 allowed_source_ids.add(sid.lower())
-                        tool_result_content = tool_result.get("context_text") or "No comparison results."
-                        allowed_source_ids |= self._extract_source_ids_from_context(tool_result_content)
-                    elif isinstance(tool_result, dict) and tool_result.get("type") == "search_research" and "context_text" in tool_result:
-                        sources = tool_result.get("sources", [])
+                        tool_result_content = tool_result["context_text"]
+                        allowed_source_ids |= _extract_source_ids_from_context(tool_result_content)
+                    elif tool_result["type"] == "search_research":
+                        new_parts = []
+                        for hit in tool_result["hits"]:
+                            if hit["id"] in seen_source_ids:
+                                continue
+                            seen_source_ids.add(hit["id"])
+                            for src in hit["sources"]:
+                                seen_source_ids.add(src["id"])
+                            pending_sources.extend(hit["sources"])
+                            new_parts.append(hit["context_text"])
 
-                        new_chunks = []
-                        for src in sources:
-                            src_id = src.get("id")
-                            if src_id and src_id not in seen_source_ids:
-                                pending_sources.append(src)
-                                seen_source_ids.add(src_id)
-                                for section in src["sections"]:
-                                    seen_source_ids.add(section["id"])
-                                new_chunks.append(src)
-
-                        if new_chunks:
-                            tool_result_content = self.tool_executor.rag_service.format_context(new_chunks)
+                        if new_parts:
+                            tool_result_content = "\n\n".join(new_parts)
                             logger.info(f"Content: {tool_name} : {tool_result_content}")
                         else:
                             tool_result_content = "All retrieved sources were already present in your context. No new information found."
-                        allowed_source_ids |= self._extract_source_ids_from_context(tool_result_content)
-                    else:
-                        tool_result_content = str(tool_result)
+                        allowed_source_ids |= _extract_source_ids_from_context(tool_result_content)
 
                     lc_messages.append(ToolMessage(
                         tool_call_id=tool_id,
                         content=tool_result_content,
                         name=tool_name,
                     ))
-                    await self.store.add_message(
-                        session_id,
+                    to_save.append((ai_msg_dict_to_store, {}))
+                    to_save.append((
                         {
                             "role": "tool",
                             "tool_call_id": tool_id,
                             "name": tool_name,
                             "content": tool_result_content,
                         },
-                        papers=tool_papers,
-                    )
-                    if compare_mode:
+                        {"papers": tool_papers},
+                    ))
+                    tool_calls_done += 1
+                    call_limit = config.MAX_COMPARE_CALLS if compare_mode else config.MAX_SEARCH_CALLS
+                    if tool_calls_done >= call_limit:
                         llm_for_turn = _with_effort(llm)
+                    else:
+                        llm_for_turn = _with_effort(
+                            llm.bind_tools(turn_tools, parallel_tool_calls=False)
+                        )
 
                 else:
                     if compare_mode:
@@ -421,12 +443,9 @@ def _hold_incomplete_cite(text: str) -> tuple[str, str]:
                             pending_sources.extend(await self.rag_service.chunks_by_ids(session_id, list(missing)))
                         final_sources = _cited_sources(pending_sources, cited)
                         yield f"data: {json.dumps({'sources': final_sources}, ensure_ascii=False)}\n\n"
+                    await save_turn()
                     await self.store.add_message(session_id, ai_msg_dict, sources=final_sources)
                     pending_sources = []
-                    if title_task is not None:
-                        title = await title_task
-                        if title:
-                            yield f"data: {json.dumps({'session_title': title}, ensure_ascii=False)}\n\n"
                     break
 
         except Exception as e:
