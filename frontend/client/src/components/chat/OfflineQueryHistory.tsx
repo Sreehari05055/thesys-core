@@ -1,4 +1,5 @@
-import type { OfflineQueryTurn } from "@/lib/chatMessages";
+import { useState } from "react";
+import type { OfflineQueryTurn, Source } from "@/lib/chatMessages";
 import { cn } from "@/lib/utils";
 
 type OfflineQueryHistoryProps = {
@@ -6,6 +7,7 @@ type OfflineQueryHistoryProps = {
   selectedIndex: number | null;
   loading: boolean;
   onSelect: (index: number) => void;
+  onSelectSource: (index: number, source: Source) => void;
 };
 
 export function OfflineQueryHistory({
@@ -13,7 +15,9 @@ export function OfflineQueryHistory({
   selectedIndex,
   loading,
   onSelect,
+  onSelectSource,
 }: OfflineQueryHistoryProps) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   if (turns.length === 0 && !loading) {
     return (
       <div className="flex h-full min-h-[60vh] items-center justify-center" data-testid="state-offline-empty">
@@ -34,34 +38,71 @@ export function OfflineQueryHistory({
       <div className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/75">
         Queries
       </div>
-      <ul className="space-y-1">
+      <ul className="space-y-2">
         {turns.map((turn) => {
           const active = turn.index === selectedIndex;
+          const open = openIndex === turn.index;
           return (
-            <li key={turn.index}>
-              <button
-                type="button"
-                onClick={() => onSelect(turn.index)}
-                className={cn(
-                  "flex w-full items-start gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                  active
-                    ? "border-primary/30 bg-primary/8 text-foreground"
-                    : "border-transparent bg-transparent text-foreground/75 hover:bg-accent/60 hover:text-foreground",
-                )}
-                data-testid={`offline-query-${turn.index}`}
-              >
-                <span className="mt-0.5 min-w-0 flex-1 text-[13px] leading-snug line-clamp-2">
-                  {turn.query}
-                </span>
-                <span
+            <li key={turn.index} className={open ? "mb-4" : undefined}>
+              <div className="flex items-start gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => onSelect(turn.index)}
                   className={cn(
-                    "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium tabular-nums",
-                    active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                    "min-w-0 flex-1 rounded-lg border px-3 py-2.5 text-left text-[13px] leading-snug line-clamp-2 transition-colors",
+                    active
+                      ? "border-primary/30 bg-primary/8 text-foreground"
+                      : "border-transparent bg-transparent text-foreground/75 hover:bg-accent/60 hover:text-foreground",
                   )}
+                  data-testid={`offline-query-${turn.index}`}
                 >
-                  {turn.sources.length}
-                </span>
-              </button>
+                  {turn.query}
+                </button>
+                {turn.sources.length > 0 || turn.note ? (
+                  <button
+                    type="button"
+                    onClick={() => setOpenIndex(open ? null : turn.index)}
+                    className="mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    aria-expanded={open}
+                    aria-label={turn.sources.length > 0 ? "Sources" : "Result"}
+                    data-testid={`offline-query-${turn.index}-sources`}
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
+                ) : null}
+              </div>
+              {open && turn.note ? (
+                <p className="mt-1 px-3 text-[12px] leading-snug text-muted-foreground">
+                  {turn.note}
+                </p>
+              ) : null}
+              {open && turn.sources.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-1.5 px-1">
+                  {turn.sources.map((src, sIdx) => (
+                    <button
+                      key={`${src.id}-${sIdx}`}
+                      type="button"
+                      onClick={() => onSelectSource(turn.index, src)}
+                      className="source-chip source-chip--num"
+                      data-testid={`offline-query-${turn.index}-source-${src.id}`}
+                    >
+                      <span className="tabular-nums font-semibold">{sIdx + 1}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </li>
           );
         })}
