@@ -2,20 +2,33 @@ from app import logger
 from typing import Any, Dict, List
 from app.core.config import config
 from app.services.jev_service import classify_pairs
+from app.utils.bbox_utils import as_list, filter_highlight_bboxes
 
 
-def _public_chunk(chunk: Dict[str, Any]) -> Dict[str, Any]:
-    """Drop internal keys from a corpus chunk dict."""
-    return {k: v for k, v in chunk.items() if k not in ("parent_id", "child")}
+def _section_sources(chunks: List[dict]) -> List[dict]:
+    """One client source per child slice of a retrieved parent."""
+    out = []
+    for chunk in chunks:
+        for section in chunk["sections"]:
+            meta = section["meta"]
+            out.append({
+                "id": section["id"],
+                "content": section["text"],
+                "title": chunk["title"],
+                "filename": chunk["filename"],
+                "doc_id": chunk["doc_id"],
+                "pages": as_list(meta["pages"]),
+                "bboxes": chunk["bboxes"],
+                "precise_bboxes": filter_highlight_bboxes(as_list(meta["bboxes"])),
+                "score": chunk["score"],
+            })
+    return out
 
 
-class RAGExecutionService:
-    def __init__(self, pipeline=None):
-        self.rag_pipeline = pipeline
+def _hit_source(chunk: dict) -> dict:
+    hit_id = chunk["id"].lower()
+    return next(s for s in _section_sources([chunk]) if s["id"].lower() == hit_id)
 
-    async def chunks_by_ids(self, session_id: str, ids: List[str]) -> List[Dict[str, Any]]:
-        chunks = await self.rag_pipeline._chunks_by_ids(session_id, ids)
-        return [_public_chunk(c) for c in chunks]
 
     @staticmethod
     def format_context(context_list: List[dict]) -> str:
@@ -28,6 +41,26 @@ class RAGExecutionService:
             lines += [f"[{s['id']}] {s['text']}" for s in n["sections"]]
             blocks.append("\n".join(lines))
         return "\n\n".join(blocks)
+
+
+def _search_hit(chunk: dict) -> dict:
+    sources = _section_sources([chunk])
+    hit_id = chunk["id"].lower()
+    return {
+        "id": chunk["id"],
+        "context_text": _format_context([chunk]),
+        "sources": sources,
+        "hit": next(s for s in sources if s["id"].lower() == hit_id),
+    }
+
+
+class RAGExecutionService:
+    def __init__(self, pipeline=None):
+        self.rag_pipeline = pipeline
+
+    async def chunks_by_ids(self, session_id: str, ids: List[str]) -> List[Dict[str, Any]]:
+        chunks = await self.rag_pipeline._chunks_by_ids(session_id, ids)
+        return _section_sources(chunks)
 
     async def search_corpus(self, queries: list[str], user_query: str, session_id: str, search_params=None):
         logger.info(f"Corpus search for session {session_id} using keywords: {queries}")
@@ -65,8 +98,8 @@ class RAGExecutionService:
             {
                 "choice": ans["choice"],
                 "confidence": ans["confidence"],
-                "chunk_a": _public_chunk(a),
-                "chunk_b": _public_chunk(b),
+                "chunk_a": _hit_source(a),
+                "chunk_b": _hit_source(b),
             }
             for a, b, ans in kept
         ]
