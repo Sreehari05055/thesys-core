@@ -28,6 +28,7 @@ class CompareResearch(BaseModel):
 
     Use for agreement, conflict, or "does A contradict B on X".
     Not for summarizing one paper or gathering evidence from both without relating them.
+    If Relations is None, or the evidence is inconclusive or not enough to answer the claim, call CompareResearch again with different facet queries.
 
     Examples:
     - "do these papers disagree on acute caffeine and working memory"
@@ -44,6 +45,19 @@ class CompareResearch(BaseModel):
         "A minimally normalized version of the original compare question "
         "(e.g., resolving pronouns), without changing scope or intent."
     ))
+
+class AcceptSources(BaseModel):
+    """
+    Stop. Pass only source ids that bear on the original question.
+    For a comparison, pass both source ids of each relation that bears on the claim.
+    Omit a relation unless both passages bear on it.
+    """
+
+    ids: List[str] = Field(description=(
+        "Source ids to keep. Omit ids that do not bear on the question. "
+        "For a comparison, include both ids from each kept relation."
+    ))
+
 
 class FetchResearch(BaseModel):
     """
