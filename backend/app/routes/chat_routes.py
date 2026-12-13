@@ -1,3 +1,5 @@
+import asyncio
+import json
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import StreamingResponse
@@ -5,8 +7,10 @@ from app import logger
 from app.routes.session_guard import SESSION_HEADER, SessionId
 from app.schemas.schemas import ChatRequest
 from app.core.config import config
+from app.services.session_title_service import SessionTitleService
 
 router = APIRouter()
+_title_service = SessionTitleService()
 
 
 @router.get("/api/status")
@@ -37,11 +41,32 @@ async def get_bot_response(
         "compare_mode": chat_request.compare_mode,
     }
 
+    first_message = not await history_store.has_messages(session_id)
+    title_task = (
+        asyncio.create_task(
+            _title_service.generate_and_set_first_title(
+                history_store,
+                session_id,
+                question,
+                provider=session_settings.get("provider"),
+                model_name=session_settings.get("model"),
+                reasoning=bool(session_settings.get("reasoning", True)),
+            )
+        )
+        if first_message
+        else None
+    )
+
     async def event_stream():
         async for chunk in request.app.state.chatbot_service._generate_response(
             session_id=session_id, query=question, settings=settings
         ):
             yield chunk
+        if title_task is None:
+            return
+        title = await title_task
+        if title:
+            yield f"data: {json.dumps({'session_title': title}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_stream(),
