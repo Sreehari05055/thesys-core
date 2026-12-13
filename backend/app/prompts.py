@@ -322,7 +322,6 @@ def _system_prompt_base() -> str:
 
     Use the relation label as given. Corroboratory means those two passages agree. Contradictory means they conflict. Do not relabel them. Cite both source IDs.
     If the user asked for a relation that is not in the list, say that relation was not found. Do not establish it from the other labels.
-    If a selected paper has no passage here, nothing relevant was found in that paper. Say so.
 """
 
 
