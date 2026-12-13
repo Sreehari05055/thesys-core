@@ -37,9 +37,9 @@ psutil>=5.9.0
 torch>=2.2.0
 
 # --- PDF parse / text cleanup ---
-# docling-core 2.106+ accepts the document schema docling-rs writes.
-docling-rs>=2.85.0
-docling-core>=2.106
+# 2.100.1 writes the docling-core 2.109 schema; 2.110 is the release that installs with it.
+docling-rs>=2.100.1
+docling-core>=2.110
 docling-parse>=7.17.0
 pymupdf>=1.24.0
 ftfy>=6.2.0
