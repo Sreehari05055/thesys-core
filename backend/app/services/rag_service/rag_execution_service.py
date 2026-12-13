@@ -30,17 +30,15 @@ def _hit_source(chunk: dict) -> dict:
     return next(s for s in _section_sources([chunk]) if s["id"].lower() == hit_id)
 
 
-    @staticmethod
-    def format_context(context_list: List[dict]) -> str:
-        """Format a list of chunks into a string for the LLM."""
-        blocks = []
-
-        for n in context_list:
-            pages = ", ".join(map(str, n["pages"]))
-            lines = [f"Title: {n['title']} (Pages {pages})"]
-            lines += [f"[{s['id']}] {s['text']}" for s in n["sections"]]
-            blocks.append("\n".join(lines))
-        return "\n\n".join(blocks)
+def _format_context(context_list: List[dict]) -> str:
+    """Format parent chunks into a string for the LLM."""
+    blocks = []
+    for n in context_list:
+        pages = ", ".join(map(str, n["pages"]))
+        lines = [f"Title: {n['title']} (Pages {pages})"]
+        lines += [f"[{s['id']}] {s['text']}" for s in n["sections"]]
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
 
 
 def _search_hit(chunk: dict) -> dict:
@@ -65,11 +63,12 @@ class RAGExecutionService:
     async def search_corpus(self, queries: list[str], user_query: str, session_id: str, search_params=None):
         logger.info(f"Corpus search for session {session_id} using keywords: {queries}")
         context_list = await self.rag_pipeline._get_corpus_data(queries, user_query, session_id, search_params=search_params)
-        sources = [_public_chunk(c) for c in context_list]
+        hits = [_search_hit(c) for c in context_list]
         return {
             "type": "search_research",
-            "context_text": self.format_context(context_list),
-            "sources": sources,
+            "context_text": "\n\n".join(h["context_text"] for h in hits),
+            "hits": hits,
+            "sources": [s for h in hits for s in h["sources"]],
         }
     async def compare_research(self, queries: list[str], user_query: str, session_id: str, search_params=None):
         """Retrieve COMPARE_TOP_N child chunks, classify pairs with Jev, keep confident relations."""
