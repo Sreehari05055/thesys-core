@@ -16,6 +16,9 @@ export function researchScopePlaceholder(
   },
 ): string {
   if (options.reasoning === false) {
+    if (options.compareMode) {
+      return "Compare papers on a claim or question…";
+    }
     return "Find passages in your papers…";
   }
   if (scope === "discover") {

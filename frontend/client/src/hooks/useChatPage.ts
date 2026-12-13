@@ -161,8 +161,8 @@ export function useChatPage() {
     return offlineQueryTurns[idx]?.sources ?? [];
   }, [reasoning, messages, offlineQueryTurns, selectedOfflineQueryIndex]);
   const compareRelations = useMemo(
-    () => (reasoning ? collectCompareRelations(messages) : []),
-    [reasoning, messages],
+    () => collectCompareRelations(messages),
+    [messages],
   );
   const { knownSourceIds, allSourcesById, globalSourceNumberById } = useMemo(() => {
     if (!reasoning) {
@@ -272,6 +272,14 @@ export function useChatPage() {
       }
     },
     [offlineQueryTurns, openRightPanel, selectSourceForPreview],
+  );
+
+  const selectOfflineSource = useCallback(
+    (index: number, src: Source) => {
+      setSelectedOfflineQueryIndex(index);
+      selectSourceForPreview(src, { showPdf: true });
+    },
+    [selectSourceForPreview],
   );
 
   const selectExternalPaperForPreview = useCallback(
@@ -1351,7 +1359,7 @@ export function useChatPage() {
     if (activeChat?.reasoning === false) {
       toast({
         title: "Cannot summarize",
-        description: "Summaries need AI and are unavailable in Without AI sessions.",
+        description: "Summaries need a written answer and are unavailable in Non-reasoning sessions.",
         variant: "destructive",
       });
       return;
@@ -1577,6 +1585,7 @@ export function useChatPage() {
     offlineQueryTurns,
     selectedOfflineQueryIndex,
     selectOfflineQuery,
+    selectOfflineSource,
     showPDF,
     setShowPDF,
     usePreciseSourceHighlight,

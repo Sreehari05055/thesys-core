@@ -484,6 +484,7 @@ export type OfflineQueryTurn = {
   index: number;
   query: string;
   sources: Source[];
+  note: string;
 };
 
 export function collectOfflineQueryTurns(messages: ChatMessage[]): OfflineQueryTurn[] {
@@ -498,7 +499,8 @@ export function collectOfflineQueryTurns(messages: ChatMessage[]): OfflineQueryT
       next?.sender === "bot"
         ? [...(next.sources ?? []), ...flattenRelationChunks(next.compareRelations ?? [])]
         : [];
-    turns.push({ index: turns.length, query, sources });
+    const note = next?.sender === "bot" ? (next.text || "").trim() : "";
+    turns.push({ index: turns.length, query, sources, note });
   }
   return turns;
 }
