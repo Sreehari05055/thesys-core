@@ -148,18 +148,20 @@ export function useChatPage() {
     [reasoning, messages],
   );
 
-  // LLM-cited sources when reasoning is on; otherwise the selected query turn.
+  // LLM-cited sources when reasoning is on; otherwise every query, in order.
   const panelSources = useMemo(() => {
     if (reasoning) return collectCitedConversationSources(messages);
-    if (offlineQueryTurns.length === 0) return [];
-    const idx =
-      selectedOfflineQueryIndex != null &&
-      selectedOfflineQueryIndex >= 0 &&
-      selectedOfflineQueryIndex < offlineQueryTurns.length
-        ? selectedOfflineQueryIndex
-        : offlineQueryTurns.length - 1;
-    return offlineQueryTurns[idx]?.sources ?? [];
-  }, [reasoning, messages, offlineQueryTurns, selectedOfflineQueryIndex]);
+    const sources: Source[] = [];
+    const seen = new Set<string>();
+    for (const turn of offlineQueryTurns) {
+      for (const src of turn.sources) {
+        if (seen.has(src.id)) continue;
+        seen.add(src.id);
+        sources.push(src);
+      }
+    }
+    return sources;
+  }, [reasoning, messages, offlineQueryTurns]);
   const compareRelations = useMemo(
     () => collectCompareRelations(messages),
     [messages],

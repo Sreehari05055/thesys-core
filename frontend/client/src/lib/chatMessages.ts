@@ -484,6 +484,7 @@ export type OfflineQueryTurn = {
   index: number;
   query: string;
   sources: Source[];
+  compareRelations: CompareRelation[];
   note: string;
 };
 
@@ -495,12 +496,18 @@ export function collectOfflineQueryTurns(messages: ChatMessage[]): OfflineQueryT
     const query = (msg.text || "").trim();
     if (!query) continue;
     const next = messages[i + 1];
-    const sources =
-      next?.sender === "bot"
-        ? [...(next.sources ?? []), ...flattenRelationChunks(next.compareRelations ?? [])]
-        : [];
-    const note = next?.sender === "bot" ? (next.text || "").trim() : "";
-    turns.push({ index: turns.length, query, sources, note });
+    const bot = next?.sender === "bot" ? next : undefined;
+    const sources = bot?.sources?.length
+      ? bot.sources
+      : flattenRelationChunks(bot?.compareRelations ?? []);
+    const note = bot ? (bot.text || "").trim() : "";
+    turns.push({
+      index: turns.length,
+      query,
+      sources,
+      compareRelations: bot?.compareRelations ?? [],
+      note,
+    });
   }
   return turns;
 }
