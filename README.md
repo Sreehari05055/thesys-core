@@ -83,7 +83,7 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Set at least `OPENAI_API_KEY` and `EMAIL` in `backend/.env`. `TYPESAFE_API_KEY` is required for Compare (TypeSafe Jev). `HF_TOKEN` is optional (Hugging Face rate limits). `OPENALEX_API_KEY` is optional. `DO_OCR` defaults to `false`; set it to `true` to OCR scanned / image-only PDFs on ingest (slower).
+Set at least `OPENAI_API_KEY` and `EMAIL` in `backend/.env`. `TYPESAFE_API_KEY` is required for Compare (TypeSafe Jev). `OPENALEX_API_KEY` is optional. `DO_OCR` defaults to `false`; set it to `true` to OCR scanned / image-only PDFs on ingest (slower).
 
 ```bash
 cd backend
