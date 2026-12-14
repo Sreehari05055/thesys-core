@@ -231,6 +231,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                       <OfflineQueryHistory
                         turns={offlineQueryTurns}
                         selectedIndex={selectedOfflineQueryIndex}
+                        activeSourceId={activeSource?.id}
                         loading={loading}
                         onSelect={selectOfflineQuery}
                         onSelectSource={selectOfflineSource}

@@ -610,6 +610,14 @@
   color: hsl(var(--primary));
 }
 
+.compare-pair--open {
+  border-color: hsl(142 32% 42% / 0.75);
+}
+
+.compare-chunk--open {
+  background: hsl(142 26% 30% / 0.55);
+}
+
 .source-chip--num {
   min-width: 1.65rem;
   justify-content: center;

@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { Panel, PanelResizeHandle, type ImperativePanelHandle } from "react-resizable-panels";
 import { ExternalPaperPanel } from "@/components/ExternalPaperPanel";
 import { PDFViewer } from "@/components/PDFViewer";
@@ -51,6 +51,17 @@ function ConfidenceRing({ confidence }: { confidence: number }) {
   );
 }
 
+function pairClipLabel(
+  relation: CompareRelation,
+  numberById: Map<string, number>,
+  fallback: number,
+): string {
+  const a = numberById.get(relation.chunk_a.id);
+  const b = numberById.get(relation.chunk_b.id);
+  if (a != null && b != null && a !== b) return `${a}·${b}`;
+  return String(a ?? b ?? fallback);
+}
+
 function CompareRelationCard({
   index,
   relation,
@@ -58,18 +69,27 @@ function CompareRelationCard({
   onOpenChunk,
   onAskPair,
   askDisabled,
+  activeSourceId,
 }: {
-  index: number;
+  index: number | string;
   relation: CompareRelation;
   getDocDisplayName: (src: Source) => string;
   onOpenChunk: (src: Source) => void;
   onAskPair: (relation: CompareRelation) => void;
   askDisabled?: boolean;
+  activeSourceId?: string;
 }) {
+  const pairOpen =
+    relation.chunk_a.id === activeSourceId || relation.chunk_b.id === activeSourceId;
   return (
-    <div className="rounded-lg border border-border bg-secondary overflow-hidden">
+    <div
+      className={cn(
+        "rounded-lg border bg-secondary overflow-hidden",
+        pairOpen ? "compare-pair--open" : "border-border",
+      )}
+    >
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
-        <div className="h-7 w-7 rounded-md bg-primary/12 flex items-center justify-center text-primary font-bold text-[11px] shrink-0">
+        <div className="h-7 min-w-7 px-1 rounded-md bg-primary/12 flex items-center justify-center text-primary font-bold text-[11px] shrink-0 tabular-nums">
           {index}
         </div>
         <div className="min-w-0 flex-1 flex items-center gap-1.5">
@@ -93,7 +113,11 @@ function CompareRelationCard({
         <button
           key={chunk.id}
           type="button"
-          className="w-full text-left px-3 py-2.5 hover:bg-accent transition-colors border-t border-border"
+          className={cn(
+            "w-full text-left px-3 py-2.5 hover:bg-accent transition-colors border-t border-border",
+            activeSourceId === chunk.id && "compare-chunk--open",
+          )}
+          data-active-source={activeSourceId === chunk.id ? "" : undefined}
           onClick={() => onOpenChunk(chunk)}
         >
           <div className="text-[13px] font-semibold text-foreground truncate">
@@ -200,12 +224,27 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
   const viewingSummary = leftPanelMode === "summary";
   const showExternalPaper = activeExternalPaper != null && !viewingSummary;
   const sidebarSources = viewingSummary ? (documentSummary?.sources ?? []) : panelSources;
+  const pairChunkIds = new Set<string>();
+  if (!viewingSummary) {
+    for (const relation of compareRelations) {
+      pairChunkIds.add(relation.chunk_a.id);
+      pairChunkIds.add(relation.chunk_b.id);
+    }
+  }
+  const docSources = viewingSummary
+    ? sidebarSources
+    : sidebarSources.filter((src) => !pairChunkIds.has(src.id));
   const showCompareList = !viewingSummary && (compareRelations.length > 0 || compareMode);
-  const listCount = showCompareList ? compareRelations.length : sidebarSources.length;
+  const listCount = (showCompareList ? compareRelations.length : 0) + docSources.length;
   const pdfPreview = showPDF && activeSource != null && !showExternalPaper;
   const activePreviewBboxes = usePreciseSourceHighlight
     ? activeSource?.precise_bboxes
     : activeSource?.bboxes;
+  useEffect(() => {
+    if (showPDF || !activeSource?.id) return;
+    document.querySelector("[data-active-source]")?.scrollIntoView({ block: "nearest" });
+  }, [showPDF, activeSource?.id]);
+
   const previewPages = Array.from(
     new Set((activePreviewBboxes ?? []).map((b) => b.page).filter((p) => p > 0)),
   ).sort((a, b) => a - b);
@@ -293,22 +332,22 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
             {rightPanelTab === "sources" && (
               <>
                 {!showPDF && listCount > 0 ? (
-                  <div className="flex-1 overflow-y-auto p-3 space-y-2 rag-scrollbar">
-                    <div className="sidebar-section-label py-2 px-1">
-                      {viewingSummary
-                        ? "Summary Sources"
-                        : showCompareList
-                          ? "Compared pairs"
-                          : "Document Sources"}
-                    </div>
-                    {showCompareList
-                      ? compareRelations.map((relation, index) => (
+                    <div className="flex-1 overflow-y-auto p-3 space-y-2 rag-scrollbar">
+                    {showCompareList && (
+                      <>
+                        <div className="sidebar-section-label py-2 px-1">Compared pairs</div>
+                        {compareRelations.map((relation, index) => (
                           <CompareRelationCard
                             key={`${relation.chunk_a.id}-${relation.chunk_b.id}-${index}`}
-                            index={index + 1}
+                            index={
+                              reasoning
+                                ? index + 1
+                                : pairClipLabel(relation, globalSourceNumberById, index + 1)
+                            }
                             relation={relation}
                             getDocDisplayName={getDocDisplayName}
                             askDisabled={askDisabled}
+                            activeSourceId={activeSource?.id}
                             onOpenChunk={(src) =>
                               selectSourceForPreview(src, {
                                 showPdf: true,
@@ -320,11 +359,28 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
                               attachSourceForChat(rel.chunk_b);
                             }}
                           />
-                        ))
-                      : sidebarSources.map((src, index) => {
+                        ))}
+                      </>
+                    )}
+                    {docSources.length > 0 && (
+                      <>
+                        <div className="sidebar-section-label py-2 px-1">
+                          {viewingSummary ? "Summary Sources" : "Document Sources"}
+                        </div>
+                        {docSources.map((src, index) => {
                               const currentId = globalSourceNumberById.get(src.id) ?? index + 1;
+                              const open = activeSource?.id === src.id;
                               return (
-                                <div key={src.id || `source-${currentId}`} className="group rounded-lg border border-border bg-secondary overflow-hidden transition-colors hover:bg-accent hover:border-border">
+                                <div
+                                  key={src.id || `source-${currentId}`}
+                                  data-active-source={open ? "" : undefined}
+                                  className={cn(
+                                    "group rounded-lg border bg-secondary overflow-hidden transition-colors",
+                                    open
+                                      ? "compare-pair--open compare-chunk--open"
+                                      : "border-border hover:bg-accent hover:border-border",
+                                  )}
+                                >
                                   <button
                                     type="button"
                                     className="w-full text-left p-3"
@@ -389,6 +445,8 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
                                 </div>
                               );
                             })}
+                      </>
+                    )}
                   </div>
                 ) : activeSource && showPDF ? (
                   <div className="flex min-h-0 flex-1 flex-col bg-background">

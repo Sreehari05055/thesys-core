@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 type OfflineQueryHistoryProps = {
   turns: OfflineQueryTurn[];
   selectedIndex: number | null;
+  activeSourceId?: string | null;
   loading: boolean;
   onSelect: (index: number) => void;
   onSelectSource: (index: number, source: Source) => void;
@@ -13,6 +14,7 @@ type OfflineQueryHistoryProps = {
 export function OfflineQueryHistory({
   turns,
   selectedIndex,
+  activeSourceId,
   loading,
   onSelect,
   onSelectSource,
@@ -97,7 +99,10 @@ export function OfflineQueryHistory({
                       key={`${src.id}-${sIdx}`}
                       type="button"
                       onClick={() => onSelectSource(turn.index, src)}
-                      className="source-chip source-chip--num"
+                      className={cn(
+                        "source-chip source-chip--num",
+                        active && activeSourceId === src.id && "source-chip--active",
+                      )}
                       data-testid={`offline-query-${turn.index}-source-${src.id}`}
                     >
                       <span className="tabular-nums font-semibold">{sIdx + 1}</span>
