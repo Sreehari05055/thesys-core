@@ -104,6 +104,12 @@ def _region_from_row(node_id, text, meta_raw) -> dict | None:
     }
 
 
+def _delete_chroma_collection(client, name: str) -> None:
+    """Missing collection is already gone. Any other error stays raised."""
+    try:
+        client.delete_collection(name)
+    except chromadb.errors.NotFoundError:
+        return
 class LocalRAGPipeline(BaseRAGPipeline):
     """Per-session Chroma collections + BGE embed / BAAI rerank."""
 
@@ -204,12 +210,9 @@ class LocalRAGPipeline(BaseRAGPipeline):
         BaseRAGPipeline.session_indices.pop(session_id, None)
 
     async def delete_session_vectors(self, session_id: str) -> None:
-        BaseRAGPipeline.session_indices.pop(session_id, None)
+        await asyncio.to_thread(_delete_chroma_collection, self._client, session_id)
         self._collections.pop(session_id, None)
-        try:
-            self._client.delete_collection(session_id)
-        except Exception:
-            pass
+        BaseRAGPipeline.session_indices.pop(session_id, None)
 
     def _fill_parent_text(self, session_id: str, rows: list) -> list:
         if not rows:
