@@ -110,6 +110,17 @@ def _delete_chroma_collection(client, name: str) -> None:
         client.delete_collection(name)
     except chromadb.errors.NotFoundError:
         return
+
+
+def _delete_chroma_docs(client, name: str, doc_ids: list[str]) -> None:
+    """Missing collection is already gone. Any other error stays raised."""
+    try:
+        collection = client.get_collection(name)
+    except chromadb.errors.NotFoundError:
+        return
+    where = {"doc_id": doc_ids[0]} if len(doc_ids) == 1 else {"doc_id": {"$in": doc_ids}}
+    collection.delete(where=where)
+
 class LocalRAGPipeline(BaseRAGPipeline):
     """Per-session Chroma collections + BGE embed / BAAI rerank."""
 
@@ -197,15 +208,7 @@ class LocalRAGPipeline(BaseRAGPipeline):
         if not ids:
             return
 
-        def _work():
-            try:
-                collection = self._client.get_collection(session_id)
-            except Exception:
-                return
-            where = {"doc_id": ids[0]} if len(ids) == 1 else {"doc_id": {"$in": ids}}
-            collection.delete(where=where)
-
-        await asyncio.to_thread(_work)
+        await asyncio.to_thread(_delete_chroma_docs, self._client, session_id, ids)
         self._collections.pop(session_id, None)
         BaseRAGPipeline.session_indices.pop(session_id, None)
 
