@@ -182,18 +182,31 @@ async def ingest_files(
         )
 
     names = sorted({os.path.basename(p) for p in saved_paths})
+    indexed_names = [n for n in names if n in identifiers]
+    not_indexed = [n for n in names if n not in identifiers]
+    note = []
+    if indexed_names:
+        note.append(
+            "The user uploaded and indexed the following file(s) in this conversation: "
+            + ", ".join(indexed_names)
+            + "."
+        )
+    if not_indexed:
+        note.append("These file(s) were saved but not indexed: " + ", ".join(not_indexed) + ".")
     await history_store.add_message(session_id, {
         "role": "system",
-        "content": (
-            "The user uploaded and indexed the following file(s) in this conversation: "
-            + ", ".join(names)
-            + "."
-        ),
+        "content": " ".join(note),
     })
 
+    message = (
+        f"Saved {len(names)} file(s). {len(not_indexed)} could not be indexed."
+        if not_indexed
+        else f"Successfully ingested {len(saved_paths)} file(s) and updated session index."
+    )
     return JSONResponse(content={
-        "message": f"Successfully ingested {len(saved_paths)} file(s) and updated session index.",
-        "ingested": names,
+        "message": message,
+        "ingested": indexed_names,
+        "not_indexed": not_indexed,
         "files": [{"filename": n, "doc_id": doc_id_for_filename(n)} for n in names],
         "skipped_duplicate_content": skipped,
     })
