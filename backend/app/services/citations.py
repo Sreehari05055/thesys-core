@@ -6,10 +6,17 @@ from urllib.parse import quote
 from app.core.config import config
 
 
+_EMPTY_CITATION = "Citation Tool Error: Empty citation input."
+
 def _citeas_product_url(base: str, resource: str) -> str:
     """Encode resource for CiteAs path segment (DOIs, URLs, keywords)."""
     return f"{base}/{quote(resource, safe='')}"
 
+
+def _citation_slot(value: str | None) -> str | None:
+    """Blank stays a slot so later results do not shift."""
+    text = (value or "").strip()
+    return text or None
 
 class CitationsService:
     def __init__(self, http_client=None):
@@ -52,13 +59,15 @@ class CitationsService:
         concurrency: int = getattr(config, "MAX_CONCURRENT_QUERIES", 8),
     ) -> list[Any]:
         """CiteAs has no batch endpoint — one GET /product/{resource} per item."""
-        targets = [x.strip() for x in citation_inputs if (x or "").strip()]
+        slots = [_citation_slot(x) for x in citation_inputs]
         sem = asyncio.Semaphore(max(1, concurrency))
-        async def fetch_one(resource: str) -> Any:
+        async def fetch_one(resource: str | None) -> Any:
+            if not resource:
+                return _EMPTY_CITATION
             async with sem:
                 return await self._fetch_citeas(resource)
 
-        return list(await asyncio.gather(*[fetch_one(t) for t in targets]))
+        return list(await asyncio.gather(*[fetch_one(t) for t in slots]))
 
     def _exports_from_citeas_data(self, data: dict) -> list[dict[str, str]]:
         return [
@@ -77,7 +86,10 @@ class CitationsService:
             (row for row in self._exports_from_citeas_data(data) if row["export_name"].lower() == key),
             None,
         )
-        return {"exports": [match], "error": None} if match else {"exports": [], "error": None}
+        if match:
+            return {"exports": [match], "error": None}
+        label = export_format.strip() or "requested"
+        return {"exports": [], "error": f"Citation Tool Error: No {label} export."}
 
     async def export_citations_batch(
         self,
