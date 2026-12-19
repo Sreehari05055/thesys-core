@@ -83,6 +83,7 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
     selectReasoningEffort,
     setResearchScope,
     canCompare,
+    compareReady,
     compareMode,
     setCompareMode,
     reasoning,
@@ -344,7 +345,8 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                               <CompareModeToggle
                                 on={compareMode}
                                 onToggle={setCompareMode}
-                                disabled={loading}
+                                disabled={loading || !compareReady}
+                                needsPapers={!compareReady}
                               />
                             ) : null}
                           </>
@@ -359,7 +361,8 @@ export function ChatMainPanel({ model }: ChatMainPanelProps) {
                               <CompareModeToggle
                                 on={compareMode}
                                 onToggle={setCompareMode}
-                                disabled={loading}
+                                disabled={loading || !compareReady}
+                                needsPapers={!compareReady}
                               />
                             ) : null}
                           </>

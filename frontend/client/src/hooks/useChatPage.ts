@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import {
   formatUploadStatusMessage,
@@ -179,8 +179,10 @@ export function useChatPage() {
     () => activeDocumentsFromIngested(ingestedFiles, selectedChatDocIds),
     [ingestedFiles, selectedChatDocIds],
   );
+  const comparePaperCount = selectedChatDocs.length || ingestedFiles.length;
   const canCompare = researchScope === "library";
-  const compareMode = canCompare && Boolean(activeChatId && compareModeByChat[activeChatId]);
+  const compareReady = canCompare && comparePaperCount > 1;
+  const compareMode = compareReady && Boolean(activeChatId && compareModeByChat[activeChatId]);
 
   // ── Sidebar ──
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -831,7 +833,7 @@ export function useChatPage() {
             sourceIds: effectiveSourceIds,
             activeDocuments: scopedActiveDocuments,
             retrievalScope: scope,
-            compareMode: libraryTurn && Boolean(compareModeByChat[activeChatId]),
+            compareMode: libraryTurn && compareReady && Boolean(compareModeByChat[activeChatId]),
           }),
         },
         activeChat.sessionId,
@@ -959,10 +961,10 @@ export function useChatPage() {
 
   const setCompareMode = useCallback(
     (on: boolean) => {
-      if (!activeChatId) return;
+      if (!activeChatId || (on && !compareReady)) return;
       setCompareModeByChat((prev) => ({ ...prev, [activeChatId]: on }));
     },
-    [activeChatId],
+    [activeChatId, compareReady],
   );
 
   const handleSend = () => {
@@ -1604,6 +1606,7 @@ export function useChatPage() {
     researchScope,
     setResearchScope,
     canCompare,
+    compareReady,
     compareMode,
     setCompareMode,
     citationData,

@@ -4,9 +4,15 @@ type CompareModeToggleProps = {
   on: boolean;
   onToggle: (on: boolean) => void;
   disabled?: boolean;
+  needsPapers?: boolean;
 };
 
-export function CompareModeToggle({ on, onToggle, disabled = false }: CompareModeToggleProps) {
+export function CompareModeToggle({
+  on,
+  onToggle,
+  disabled = false,
+  needsPapers = false,
+}: CompareModeToggleProps) {
   return (
     <button
       type="button"
@@ -22,7 +28,7 @@ export function CompareModeToggle({ on, onToggle, disabled = false }: CompareMod
       )}
       data-testid="button-compare-mode"
       aria-label={on ? "Compare mode on" : "Compare papers"}
-      title="Compare papers on a claim"
+      title={needsPapers ? "Compare needs more than one paper" : "Compare papers on a claim"}
     >
       Compare
     </button>
