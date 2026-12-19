@@ -1,6 +1,6 @@
 import asyncio
 import json
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import StreamingResponse
 from app import logger
@@ -30,6 +30,10 @@ async def get_bot_response(
     source_ids = chat_request.source_ids
     doc_ids = chat_request.resolved_doc_ids()
     active_documents = chat_request.active_documents_dicts()
+    if chat_request.compare_mode:
+        paper_count = len(set(doc_ids)) if doc_ids else len(await history_store.list_rag_files(session_id))
+        if paper_count < 2:
+            raise HTTPException(status_code=400, detail="Compare needs more than one paper.")
     logger.info(f"Sources received: {source_ids}")
     logger.info(f"active_documents received: {active_documents}")
     settings = {
