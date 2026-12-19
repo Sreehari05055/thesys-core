@@ -93,19 +93,26 @@ export function OfflineQueryHistory({
                 </p>
               ) : null}
               {open && turn.sources.length > 0 ? (
-                <div className="mt-2 flex flex-wrap gap-1.5 px-1">
+                <div className="mt-2 space-y-1.5 px-1">
                   {turn.sources.map((src, sIdx) => (
                     <button
                       key={`${src.id}-${sIdx}`}
                       type="button"
                       onClick={() => onSelectSource(turn.index, src)}
-                      className={cn(
-                        "source-chip source-chip--num",
-                        active && activeSourceId === src.id && "source-chip--active",
-                      )}
+                      className="flex w-full items-start gap-2 rounded-md border border-border bg-secondary/40 px-2 py-1.5 text-left hover:bg-accent"
                       data-testid={`offline-query-${turn.index}-source-${src.id}`}
                     >
-                      <span className="tabular-nums font-semibold">{sIdx + 1}</span>
+                      <span
+                        className={cn(
+                          "source-chip source-chip--num shrink-0",
+                          active && activeSourceId === src.id && "source-chip--active",
+                        )}
+                      >
+                        {sIdx + 1}
+                      </span>
+                      <span className="min-w-0 text-[12px] leading-relaxed text-foreground/90 line-clamp-3">
+                        {src.content}
+                      </span>
                     </button>
                   ))}
                 </div>
