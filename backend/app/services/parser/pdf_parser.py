@@ -33,14 +33,11 @@ _LINE_CELLS = ContentConfig(
 )
 
 
-def _line_pages(filepath, max_pages: int) -> dict:
+def _line_pages(filepath, page_nos) -> dict:
     pdf = DoclingPdfParser(loglevel="fatal").load(
         str(filepath), lazy=True, content_config=_LINE_CELLS
     )
-    n = pdf.number_of_pages()
-    if max_pages > 0:
-        n = min(n, max_pages)
-    return {i: pdf.get_page(i, content_config=_LINE_CELLS) for i in range(1, n + 1)}
+    return {i: pdf.get_page(i, content_config=_LINE_CELLS) for i in page_nos}
 
 
 _SKIP_LABELS = frozenset(
@@ -288,19 +285,16 @@ class PDFExtractor:
         try:
             logger.info("Extracting PDF with Docling: %s", filepath)
             doc_title = os.path.basename(filepath)
-            max_pages = config.MAX_PDF_PAGES
 
-            kwargs = {}
-            if max_pages > 0:
-                kwargs["page_range"] = (1, max_pages)
-
-            result = self._converter(reasoning).convert(filepath, **kwargs)
+            result = self._converter(reasoning).convert(
+                filepath, page_range=(1, config.MAX_PDF_PAGES)
+            )
             doc = result.document
             skip_caption_refs = self._caption_refs_to_skip(doc)
 
             page_data = defaultdict(lambda: {"elements": []})
             page_heights: dict[int, float] = {}
-            parsed_pages = _line_pages(filepath, max_pages)
+            parsed_pages = _line_pages(filepath, doc.pages)
             for page in doc.pages.values():
                 if page.size:
                     page_heights[page.page_no] = float(page.size.height)
