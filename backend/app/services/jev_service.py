@@ -71,3 +71,21 @@ async def classify_relevance(chunks: list[dict], query: str) -> dict:
         }
         for qid, ans in response.choices.items()
     }
+
+async def filter_relevant(sources: list[dict], query: str) -> list[dict]:
+    """Keep sources Jev rates highly_relevant/relevant above threshold, highly_relevant first."""
+    if not sources:
+        return sources
+    try:
+        out = await classify_relevance(sources, query)
+    except Exception:
+        logger.error("Jev relevance classification failed", exc_info=True)
+        raise
+    kept = []
+    for i, s in enumerate(sources):
+        ans = out[f"c{i}"]
+        p = ans["probabilities"]
+        if p["highly_relevant"] + p["relevant"] > config.JEV_MIN_RELEVANCE:
+            kept.append({**s, "relevance": ans["choice"]})
+    kept.sort(key=lambda s: s["relevance"] != "highly_relevant")  # stable: keeps retrieval order within each group
+    return kept
