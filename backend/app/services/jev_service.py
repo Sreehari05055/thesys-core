@@ -2,7 +2,7 @@
 from typesafe_sdk import AsyncTypeSafeClient, Choice, SystemOneResponse
 from app.core.config import config
 
-JEV_MODEL = "jev-1.13.0"
+JEV_MODEL = "jev-1.16.0"
 
 
 async def ask_jev(state, questions, *, timeout: float = 180) -> SystemOneResponse:
