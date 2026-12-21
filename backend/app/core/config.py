@@ -26,6 +26,7 @@ class Config:
     COMPARE_TOP_K = 40
     COMPARE_TOP_N = 20
     COMPARE_MIN_CONF = 0.70
+    JEV_MIN_RELEVANCE = 0.5
     MAX_PDF_PAGES = 150
 
     USE_GPU_ACCELERATION = should_use_acceleration()
