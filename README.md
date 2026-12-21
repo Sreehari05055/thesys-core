@@ -1,22 +1,30 @@
-<div align="center">
+
 
 # Thesys
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue?style=flat)](https://www.python.org/downloads/)
-[![License: AGPL-3.0](https://img.shields.io/github/license/Sreehari05055/thesys-core?style=flat)](LICENSE)
-[![Issues](https://img.shields.io/github/issues/Sreehari05055/thesys-core?style=flat)](https://github.com/Sreehari05055/thesys-core/issues)
+![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue?style=flat)
+![License: AGPL-3.0](https://img.shields.io/github/license/Sreehari05055/thesys-core?style=flat)
+![Issues](https://img.shields.io/github/issues/Sreehari05055/thesys-core?style=flat)
 
-</div>
+
 
 Research workspace: search open-access papers (OpenAlex and arXiv), upload PDFs, ask questions with on-page highlights, compare papers on a claim, and export citations.
 
 Citations jump to the PDF. To run it yourself, see [Setup](#setup).
 
+**Don't want AI answers?** Thesys never has to write one. In non-reasoning mode you get verbatim passages from your own papers, opened in the PDF, and you draw the conclusions.
+
+- **No AI-written text.** Nothing is generated, so there is no summary or claim that can be made up. Every result is a passage that exists in your documents.
+- **Lower token use.** No long answer is generated, which keeps usage and cost down.
+- **You stay in control.** Use it when you don't trust AI answers, or need conclusions you can trace to the source.
+
+If that's what you want, see [Non-reasoning mode](#non-reasoning-mode).
+
 ## Features
 
 ### Non-reasoning mode
 
-No written answer, just the passages that matter, opened in the PDF. Ask a question and Thesys retrieves passages from your papers, then [TypeSafe](https://typesafe.ai) Jev checks each one against your question and keeps only the relevant ones. Each kept passage is tagged **Highly relevant** or **Relevant**, with the highly relevant ones first. Click a passage to jump to it in the PDF.
+Ask a question and Thesys retrieves passages from your papers, checks each one against your question, and keeps only the relevant ones. Each kept passage is tagged **Highly relevant** or **Relevant**, with the highly relevant ones first. Click a passage to jump to it in the PDF.
 
 ![Search with relevance tags and the passage highlighted in the PDF](screenshots/non_reasoning_search_2.png)
 
@@ -24,7 +32,7 @@ Every query stays in a dropdown, with the newest one open. Passages are ranked a
 
 ![Relevance-tagged passages for a query](screenshots/non_reasoning_search.png)
 
-Turn **Compare** on to see where your papers agree or disagree on a claim. Jev classifies each retrieved pair as corroboratory, contradictory, or neutral, and the side panel lists the pairs with confidence next to the supporting document passages.
+Turn **Compare** on to see where your papers agree or disagree on a claim. Each retrieved pair of passages is classified as corroboratory, contradictory, or neutral, and the side panel lists the pairs with confidence next to the supporting document passages.
 
 ![Compare in non-reasoning mode](screenshots/comparison_non_reasoning.png)
 
@@ -48,7 +56,7 @@ Turn **Compare** on to see where your papers agree or disagree on a claim. Jev c
 
 ![Figure citation highlight](screenshots/image_support.png)
 
-**Compare papers.** Select two or more library PDFs (or none, to use your whole library), turn Compare on, and ask about one claim. [TypeSafe](https://typesafe.ai) Jev classifies each retrieved pair as corroboratory, contradictory, or neutral; the side panel lists those pairs with confidence. Without `TYPESAFE_API_KEY`, compare is unavailable.
+**Compare papers.** Select two or more library PDFs (or none, to use your whole library), turn Compare on, and ask about one claim. Each retrieved pair of passages is classified as corroboratory, contradictory, or neutral; the side panel lists those pairs with confidence. Without `TYPESAFE_API_KEY`, compare is unavailable.
 
 ![Compare papers on a claim](screenshots/compare.png)
 
