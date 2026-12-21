@@ -8,7 +8,7 @@
 
 </div>
 
-Research workspace: search open-access papers (OpenAlex and arXiv), upload PDFs, ask questions with on-page highlights, compare two papers on a claim, and export citations.
+Research workspace: search open-access papers (OpenAlex and arXiv), upload PDFs, ask questions with on-page highlights, compare papers on a claim, and export citations.
 
 Citations jump to the PDF. To run it yourself, see [Setup](#setup).
 
@@ -48,9 +48,9 @@ Turn **Compare** on to see where your papers agree or disagree on a claim. Jev c
 
 ![Figure citation highlight](screenshots/image_support.png)
 
-**Compare two papers.** Select two library PDFs, turn Compare on, and ask about one claim. [TypeSafe](https://typesafe.ai) Jev classifies each retrieved pair as corroboratory, contradictory, or neutral; the side panel lists those pairs with confidence. Without `TYPESAFE_API_KEY`, compare is unavailable.
+**Compare papers.** Select two or more library PDFs (or none, to use your whole library), turn Compare on, and ask about one claim. [TypeSafe](https://typesafe.ai) Jev classifies each retrieved pair as corroboratory, contradictory, or neutral; the side panel lists those pairs with confidence. Without `TYPESAFE_API_KEY`, compare is unavailable.
 
-![Compare two papers on a claim](screenshots/compare.png)
+![Compare papers on a claim](screenshots/compare.png)
 
 **Discover papers.** Search open-access literature from OpenAlex and arXiv in one pool, then preview a record, open the link, or add it to the library.
 
