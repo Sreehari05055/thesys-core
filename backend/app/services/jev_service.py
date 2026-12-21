@@ -1,5 +1,6 @@
 """TypeSafe Jev client. classify_pairs is the compare-mode helper."""
 from typesafe_sdk import AsyncTypeSafeClient, Choice, SystemOneResponse
+from app import logger
 from app.core.config import config
 
 JEV_MODEL = "jev-1.16.0"
@@ -35,6 +36,32 @@ async def classify_pairs(chunks: list[dict], query: str) -> dict:
         for j in range(i + 1, len(chunks))
     }
 
+    response = await ask_jev(state, questions)
+    return {
+        qid: {
+            "choice": ans.choice,
+            "confidence": ans.confidence,
+            "probabilities": dict(ans.probabilities or {}),
+        }
+        for qid, ans in response.choices.items()
+    }
+
+async def classify_relevance(chunks: list[dict], query: str) -> dict:
+    """One Choice per child chunk. Returns {c{i}: {choice, confidence, probabilities}}."""
+    state = {"query": query}
+    for i, chunk in enumerate(chunks):
+        state[f"c_{i}"] = chunk["content"]
+    questions = {
+        f"c{i}": Choice(
+            instructions=f"How relevant is `c_{i}` to `query`?",
+            criteria={
+                "highly_relevant": f"`c_{i}` directly states information that answers `query`",
+                "relevant": f"`c_{i}` is on the topic of `query` and gives context, but does not answer it on its own",
+                "irrelevant": f"`c_{i}` does not help answer `query`",
+            },
+        )
+        for i in range(len(chunks))
+    }
     response = await ask_jev(state, questions)
     return {
         qid: {
