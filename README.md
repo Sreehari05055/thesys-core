@@ -1,10 +1,14 @@
 
 
+<div align="center">
+
 # Thesys
 
-![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue?style=flat)
-![License: AGPL-3.0](https://img.shields.io/github/license/Sreehari05055/thesys-core?style=flat)
-![Issues](https://img.shields.io/github/issues/Sreehari05055/thesys-core?style=flat)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue?style=flat)](https://www.python.org/downloads/)
+[![License: AGPL-3.0](https://img.shields.io/github/license/Sreehari05055/thesys-core?style=flat)](LICENSE)
+[![Issues](https://img.shields.io/github/issues/Sreehari05055/thesys-core?style=flat)](https://github.com/Sreehari05055/thesys-core/issues)
+
+</div>
 
 
 
