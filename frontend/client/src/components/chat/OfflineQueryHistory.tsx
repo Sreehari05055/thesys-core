@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { OfflineQueryTurn, Source } from "@/lib/chatMessages";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,12 @@ export function OfflineQueryHistory({
   onSelectSource,
 }: OfflineQueryHistoryProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const last = turns[turns.length - 1];
+  const lastReady = Boolean(last && (last.sources.length > 0 || last.note));
+  // Open the newest query's results as soon as they arrive.
+  useEffect(() => {
+    if (lastReady) setOpenIndex(last!.index);
+  }, [last?.index, lastReady]);
   if (turns.length === 0 && !loading) {
     return (
       <div className="flex h-full min-h-[60vh] items-center justify-center" data-testid="state-offline-empty">
@@ -113,6 +119,18 @@ export function OfflineQueryHistory({
                       <span className="min-w-0 text-[12px] leading-relaxed text-foreground/90 line-clamp-3">
                         {src.content}
                       </span>
+                      {src.relevance && (
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                            src.relevance === "highly_relevant"
+                              ? "bg-green-500/15 text-green-500"
+                              : "bg-amber-500/15 text-amber-500",
+                          )}
+                        >
+                          {src.relevance === "highly_relevant" ? "Highly relevant" : "Relevant"}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>

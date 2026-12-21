@@ -26,6 +26,8 @@ export type Source = {
   bboxes: SourceBbox[];
   precise_bboxes: SourceBbox[];
   score: number;
+  /** Jev label: "highly_relevant" | "relevant" (search mode only). */
+  relevance?: string;
 };
 
 export type HighlightAction = {
@@ -454,6 +456,7 @@ export function normalizeSourcesFromApi(
       bboxes,
       precise_bboxes,
       score: typeof record.score === "number" ? record.score : 1,
+      relevance: typeof record.relevance === "string" ? record.relevance : undefined,
     });
   }
 

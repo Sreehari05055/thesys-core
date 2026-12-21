@@ -403,6 +403,18 @@ export function ChatRightPanel({ model, intelPanelRef }: ChatRightPanelProps) {
                                             : "No page info"}
                                         </div>
                                       </div>
+                                      {src.relevance && (
+                                        <span
+                                          className={cn(
+                                            "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                                            src.relevance === "highly_relevant"
+                                              ? "bg-green-500/15 text-green-500"
+                                              : "bg-amber-500/15 text-amber-500",
+                                          )}
+                                        >
+                                          {src.relevance === "highly_relevant" ? "Highly relevant" : "Relevant"}
+                                        </span>
+                                      )}
                                     </div>
                                     <div className="text-[12px] text-muted-foreground line-clamp-3 leading-relaxed">{src.content}</div>
                                   </button>
