@@ -239,7 +239,7 @@ class LocalHistoryStore():
         if include_sources:
             for src in self._conn.execute(
                 "SELECT message_id, chunk_id, doc_id, title, pages, bbox, precise_bbox, score, content, "
-                "pair_id, choice, side FROM sources WHERE chat_id = ? ORDER BY rowid",
+                "pair_id, choice, side, relevance FROM sources WHERE chat_id = ? ORDER BY rowid",
                 (session_id,),
             ):
                 chunk = {
@@ -252,6 +252,8 @@ class LocalHistoryStore():
                     "score": src["score"],
                     "content": src["content"],
                 }
+                if src["relevance"]:
+                    chunk["relevance"] = src["relevance"]
                 bucket = sources_by_msg.setdefault(src["message_id"], [])
                 if not src["pair_id"]:
                     bucket.append(chunk)
@@ -342,8 +344,8 @@ class LocalHistoryStore():
         for src in self._iter_sources(sources):
             self._conn.execute(
                 "INSERT INTO sources (id, message_id, chat_id, chunk_id, doc_id, title, pages, "
-                "bbox, precise_bbox, score, content, pair_id, choice, side) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "bbox, precise_bbox, score, content, pair_id, choice, side, relevance) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     str(uuid.uuid4()),
                     mid,
@@ -359,6 +361,7 @@ class LocalHistoryStore():
                     src.get("pair_id"),
                     src.get("choice"),
                     src.get("side"),
+                    src.get("relevance"),
                 ),
             )
         for paper in papers or ():
