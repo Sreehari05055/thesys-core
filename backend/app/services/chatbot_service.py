@@ -3,6 +3,7 @@ import re
 from typing import AsyncGenerator, List, Dict, Any
 from app import logger
 from app.core.config import config
+from app.services.jev_service import filter_relevant
 from app.services.langchain_handler.langchain_service import apply_reasoning_effort, get_llm
 from app.services.langchain_handler.tool_definitions import (
     AcceptSources,
@@ -163,6 +164,7 @@ class ChatbotService:
                     ]
                 else:
                     sources = _cited_sources(pending, ids)
+                    sources = await filter_relevant(sources, query)
                 notice = "" if sources else "No results found."
                 if notice:
                     yield f"data: {json.dumps({'content': notice}, ensure_ascii=False)}\n\n"
