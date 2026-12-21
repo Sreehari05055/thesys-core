@@ -1,11 +1,24 @@
-"""TypeSafe Jev client for pairwise chunk relations."""
-from typesafe_sdk import AsyncTypeSafeClient, Choice
+"""TypeSafe Jev client. classify_pairs is the compare-mode helper."""
+from typesafe_sdk import AsyncTypeSafeClient, Choice, SystemOneResponse
 from app.core.config import config
+
+JEV_MODEL = "jev-1.13.0"
+
+
+async def ask_jev(state, questions, *, timeout: float = 180) -> SystemOneResponse:
+    """Run Jev on arbitrary state and questions. Returns the SDK response."""
+    if not (config.TYPESAFE_API_KEY or "").strip():
+        raise RuntimeError("Jev requires TYPESAFE_API_KEY")
+    async with AsyncTypeSafeClient(
+        api_key=config.TYPESAFE_API_KEY,
+        model=JEV_MODEL,
+        timeout=timeout,
+    ) as client:
+        return await client.system_one(state=state, questions=questions)
+
 
 async def classify_pairs(chunks: list[dict], query: str) -> dict:
     """One Choice per unordered child pair. Returns {c{i}_c{j}: {choice, confidence, probabilities}}."""
-    if not (config.TYPESAFE_API_KEY or "").strip():
-        raise RuntimeError("CompareResearch requires TYPESAFE_API_KEY")
     state = {"query": query}
     for i, chunk in enumerate(chunks):
         state[f"c_{i}"] = chunk["child"]
@@ -22,13 +35,7 @@ async def classify_pairs(chunks: list[dict], query: str) -> dict:
         for j in range(i + 1, len(chunks))
     }
 
-    async with AsyncTypeSafeClient(
-        api_key=config.TYPESAFE_API_KEY,
-        model="jev-1.13.0",
-        timeout=180,
-    ) as client:
-        response = await client.system_one(state=state, questions=questions)
-
+    response = await ask_jev(state, questions)
     return {
         qid: {
             "choice": ans.choice,
